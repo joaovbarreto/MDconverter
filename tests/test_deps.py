@@ -1,12 +1,11 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
-import threading
 from pathlib import Path
 
-import pytest
-
+from conftest import needs_gui, run_script
 from mdconverter import deps
 
 REQ = "# Dependencias\nPyMuPDF>=1.26.5,<2\nmammoth>=1.8  # docx\n\nSend2Trash>=1.8\n"
@@ -34,36 +33,41 @@ def test_este_ambiente_atende_o_requirements():
     assert deps.ensure_requirements(deps.REQUIREMENTS, []) is True
 
 
-def _tk_available() -> bool:
-    try:
-        import tkinter as tk
+# Cenario rodado num processo proprio (ver conftest.needs_gui): simula o usuario clicando "Sim".
+SCRIPT = """
+import json
+import sys
+from pathlib import Path
+from tkinter import messagebox
 
-        tk.Tk().destroy()
-        return True
-    except Exception:  # noqa: BLE001
-        return False
+from mdconverter import deps
+
+deps.REQUIREMENTS = Path(sys.argv[1])
+shown, launched = [], []
+messagebox.askyesno = lambda *a, **k: True
+messagebox.showerror = lambda title, msg: shown.append(msg)
+messagebox.showinfo = lambda title, msg: shown.append(msg)
+code = "print('instalado')" if sys.argv[2] == "ok" else "import sys; sys.exit('ERROR: proxy recusou a conexao')"
+deps.install_command = lambda: [sys.executable, "-c", code]
+deps.relaunch = lambda script, args: launched.append([str(script), args])
+result = deps.ensure_requirements(Path("ALLtoMD.pyw"), ["arquivo.pdf"])
+print(json.dumps({"result": result, "shown": shown, "launched": launched}))
+"""
 
 
-@pytest.mark.skipif(sys.platform != "win32" and not os.environ.get("DISPLAY"), reason="sem tela")
-@pytest.mark.skipif(not _tk_available(), reason="tkinter indisponivel")
-def test_instala_e_reabre_quando_falta_biblioteca(monkeypatch, tmp_path):
-    from tkinter import messagebox
-
+def _scenario(tmp_path: Path, mode: str) -> dict:
     req = tmp_path / "requirements.txt"
     req.write_text("pacote-que-nao-existe>=1.0\n", encoding="utf-8")
-    monkeypatch.setattr(deps, "REQUIREMENTS", req)
-    monkeypatch.delenv(deps._RETRY_FLAG, raising=False)  # noqa: SLF001
-    monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: True)
-    monkeypatch.setattr(messagebox, "showerror", lambda *a, **k: pytest.fail(f"erro inesperado: {a}"))
-    monkeypatch.setattr(deps, "install_command", lambda: [sys.executable, "-c", "print('instalado')"])
-    launched = []
-    monkeypatch.setattr(deps, "relaunch", lambda script, args: launched.append((script, args)))
+    env = {k: v for k, v in os.environ.items() if k != deps._RETRY_FLAG}  # noqa: SLF001
+    out = run_script(SCRIPT, str(req), mode, env=env)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout.strip().splitlines()[-1])
 
-    done = threading.Event()
-    threading.Thread(target=lambda: done.wait(30) or os._exit(1), daemon=True).start()
-    assert deps.ensure_requirements(tmp_path / "ALLtoMD.pyw", ["arquivo.pdf"]) is False
-    done.set()
-    assert launched == [(tmp_path / "ALLtoMD.pyw", ["arquivo.pdf"])]
+
+@needs_gui
+def test_instala_e_reabre_quando_falta_biblioteca(tmp_path):
+    outcome = _scenario(tmp_path, "ok")
+    assert outcome == {"result": False, "shown": [], "launched": [["ALLtoMD.pyw", ["arquivo.pdf"]]]}
 
 
 def test_reabre_marcando_a_segunda_tentativa(monkeypatch):
@@ -75,21 +79,9 @@ def test_reabre_marcando_a_segunda_tentativa(monkeypatch):
     assert env[deps._RETRY_FLAG] == "1"  # noqa: SLF001 - a segunda tentativa nao pergunta de novo
 
 
-@pytest.mark.skipif(sys.platform != "win32" and not os.environ.get("DISPLAY"), reason="sem tela")
-@pytest.mark.skipif(not _tk_available(), reason="tkinter indisponivel")
-def test_falha_do_pip_explicada(monkeypatch, tmp_path):
-    from tkinter import messagebox
-
-    req = tmp_path / "requirements.txt"
-    req.write_text("pacote-que-nao-existe>=1.0\n", encoding="utf-8")
-    monkeypatch.setattr(deps, "REQUIREMENTS", req)
-    monkeypatch.delenv(deps._RETRY_FLAG, raising=False)  # noqa: SLF001
-    monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: True)
-    shown = []
-    monkeypatch.setattr(messagebox, "showerror", lambda title, msg: shown.append(msg))
-    monkeypatch.setattr(deps, "install_command",
-                        lambda: [sys.executable, "-c", "import sys; sys.exit('ERROR: proxy recusou a conexao')"])
-    monkeypatch.setattr(deps, "relaunch", lambda *a: pytest.fail("nao deveria reabrir"))
-
-    assert deps.ensure_requirements(tmp_path / "ALLtoMD.pyw", []) is False
-    assert "proxy recusou a conexao" in shown[0] and "install.bat" in shown[0]
+@needs_gui
+def test_falha_do_pip_explicada(tmp_path):
+    outcome = _scenario(tmp_path, "falha")
+    assert outcome["result"] is False and outcome["launched"] == []
+    (message,) = outcome["shown"]
+    assert "proxy recusou a conexao" in message and "install.bat" in message
