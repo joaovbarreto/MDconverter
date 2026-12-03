@@ -1,0 +1,41 @@
+[project]
+name = "alltomd"
+dynamic = ["version"]
+description = "Converte PDF, Word, Excel, PowerPoint, CSV, HTML, TXT, RTF e e-mail em Markdown limpo para LLMs."
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.10"
+dependencies = [
+    "PyMuPDF>=1.26.5,<2",
+    "mammoth>=1.8",
+    "python-pptx>=1.0",
+    "openpyxl>=3.1",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+    "markdownify>=1.1",
+    "striprtf>=0.0.26",
+    "Send2Trash>=1.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "python-docx>=1.1", "pyinstaller>=6.10"]
+
+[project.scripts]
+alltomd = "mdconverter.__main__:main"
+
+[project.gui-scripts]
+alltomd-gui = "mdconverter.__main__:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["mdconverter*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "mdconverter.__version__" }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
