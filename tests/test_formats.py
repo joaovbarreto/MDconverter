@@ -84,3 +84,35 @@ def test_eml_cabecalhos_corpo_e_anexos():
     assert "- **De:** Maria <maria@example.com>" in text
     assert "- **Anexos:** log.pdf" in text
     assert "O pedido 998877 não entrou no ERP." in text
+
+
+def test_pptx_hyperlink(tmp_path):
+    from pptx import Presentation
+
+    from mdconverter.formats.pptx import convert_pptx
+
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[1])
+    slide.shapes.title.text = "Links"
+    paragraph = slide.placeholders[1].text_frame.paragraphs[0]
+    paragraph.add_run().text = "Veja o "
+    link = paragraph.add_run()
+    link.text = "manual do ERP"
+    link.hyperlink.address = "https://example.com/erp"
+    paragraph.add_run().text = " antes."
+    prs.save(tmp_path / "links.pptx")
+    assert "Veja o [manual do ERP](https://example.com/erp) antes." in convert_pptx(tmp_path / "links.pptx").markdown
+
+
+def test_xlsx_hyperlink(tmp_path):
+    import openpyxl
+
+    from mdconverter.formats.xlsx import convert_xlsx
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Sistema", "Manual"])
+    ws.append(["ERP", "Manual do ERP"])
+    ws["B2"].hyperlink = "https://example.com/erp"
+    wb.save(tmp_path / "links.xlsx")
+    assert "| ERP | [Manual do ERP](https://example.com/erp) |" in convert_xlsx(tmp_path / "links.xlsx").markdown

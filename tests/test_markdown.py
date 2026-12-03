@@ -49,3 +49,27 @@ def test_hifenizacao_resolvida_pelo_vocabulario():
 
     text = f"transduction models. A transduc-{HYPHEN_JOIN}tion step. Um guarda-{HYPHEN_JOIN}chuva."
     assert _resolve_hyphens(text) == "transduction models. A transduction step. Um guarda-chuva."
+
+
+def test_link_markdown():
+    from mdconverter.mdtext import markdown_link
+
+    assert markdown_link("manual", "https://example.com/m") == "[manual](https://example.com/m)"
+    assert markdown_link("www.example.com/", "https://example.com") == "www.example.com/"
+    assert markdown_link("item [3]", "https://example.com/a b") == "[item \\[3\\]](<https://example.com/a b>)"
+    assert markdown_link("topo", "#inicio") == "topo"
+
+
+def test_link_com_endereco_visivel_entre_sinais_ou_quebrado():
+    from mdconverter.mdtext import markdown_link
+    from mdconverter.pdf.model import Run
+    from mdconverter.pdf.render import render_runs
+
+    assert markdown_link("<https://github.com/x>", "https://github.com/x") == "<https://github.com/x>"
+    # URL quebrada no fim da linha: fica o endereco correto, sem o espaco
+    url = "https://github.com/tensorflow/tensor2tensor"
+    assert markdown_link("`https://github.com/ tensorflow/tensor2tensor`", url,
+                         "https://github.com/ tensorflow/tensor2tensor") == f"`{url}`"
+    # link que comeca na pontuacao: "em: https://..." sem colchetes nem perda do espaco
+    runs = [Run("Mais detalhes em"), Run(": https://en.wikipedia.org/wiki/REST", link="https://en.wikipedia.org/wiki/REST")]
+    assert render_runs(runs) == "Mais detalhes em: https://en.wikipedia.org/wiki/REST"

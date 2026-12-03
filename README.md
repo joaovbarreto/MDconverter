@@ -33,10 +33,10 @@ Também dá para **arrastar arquivos ou pastas sobre o ícone** do `ALLtoMD.exe`
 
 | Formato | O que é preservado |
 |---|---|
-| **PDF** | Títulos com hierarquia, parágrafos, listas (inclusive marcadores desenhados e aninhamento), tabelas (inclusive zebradas, sem bordas e quebradas entre páginas), código e JSON, notas de rodapé, ordem de leitura em colunas |
+| **PDF** | Títulos com hierarquia, parágrafos, listas (inclusive marcadores desenhados e aninhamento), tabelas (inclusive zebradas, sem bordas e quebradas entre páginas), código e JSON, links, notas de rodapé, ordem de leitura em colunas |
 | **Word** (.docx) | Títulos, negrito/itálico, listas numeradas e com marcador, tabelas na posição certa (com células mescladas), links, notas de rodapé, código (fonte Consolas/Courier), texto em controles de conteúdo, alterações controladas já aceitas |
-| **Excel** (.xlsx) | Cada aba vira uma tabela, com valores como o Excel mostra (percentuais, datas), células mescladas, fórmulas sem valor calculado, abas ocultas marcadas |
-| **PowerPoint** (.pptx) | Um título por slide, textos com níveis de marcador, tabelas, notas do apresentador, texto alternativo de imagens |
+| **Excel** (.xlsx) | Cada aba vira uma tabela, com valores como o Excel mostra (percentuais, datas), células mescladas, links, fórmulas sem valor calculado, abas ocultas marcadas |
+| **PowerPoint** (.pptx) | Um título por slide, textos com níveis de marcador, links, tabelas, notas do apresentador, texto alternativo de imagens |
 | **CSV** | Separador detectado sozinho (`;` do Excel brasileiro, `,`, tab, `\|`), acentos de arquivos ANSI/cp1252 |
 | **HTML** | Texto, listas, tabelas, links e código; scripts, estilos e menus são descartados |
 | **TXT, RTF** | Texto, com acentuação correta mesmo em arquivos do Bloco de Notas antigo |
@@ -57,6 +57,7 @@ PDF não tem "parágrafos" nem "tabelas": só letras soltas em coordenadas. O AL
 - **Sumário** vira uma lista limpa, sem pontilhados nem números de página.
 - **Duas colunas**: lê a coluna da esquerda inteira antes da direita.
 - **Notas de rodapé** viram `palavra[^5]` e `[^5]: texto da nota`.
+- **Links** viram `[texto](endereço)`, então o endereço por trás de "clique aqui" não se perde. Endereço que já aparece escrito fica como está, e endereço quebrado no fim da linha volta inteiro.
 
 ### Feito para LLMs
 

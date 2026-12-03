@@ -9,6 +9,33 @@ MAX_LINE = 1000
 MAX_TABLE_ROW = 1500
 
 
+_ADDRESS_PREFIX = re.compile(r"^(?:https?://|mailto:|tel:)?(?:www\.)?", re.IGNORECASE)
+
+
+def _bare_address(address: str) -> str:
+    return _ADDRESS_PREFIX.sub("", address.strip()).rstrip("/").lower()
+
+
+def markdown_link(label: str, address: str | None, shown: str | None = None) -> str:
+    """`[texto](endereco)`. Quando o texto visivel ja e o proprio endereco, fica so o texto.
+
+    `label` e o texto ja formatado (negrito/codigo); `shown`, o texto visivel puro.
+    """
+    address = (address or "").strip()
+    if not address or address.startswith("#"):
+        return label
+    visible = (label if shown is None else shown).strip("<>()[]\"'“”‘’ ")
+    if _bare_address(visible) == _bare_address(address):
+        return label
+    if " " in visible and _bare_address(visible.replace(" ", "")) == _bare_address(address):
+        # endereco visivel quebrado no fim da linha ("androi d.pdf"): vale o endereco do link
+        return label.replace(visible, address) if visible in label else address
+    if not label.startswith("`"):
+        label = label.replace("[", "\\[").replace("]", "\\]")
+    target = f"<{address}>" if re.search(r"[\s()<>]", address) else address
+    return f"[{label}]({target})"
+
+
 def inline_code(text: str) -> str:
     if not text:
         return ""

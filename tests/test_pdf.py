@@ -172,3 +172,15 @@ def test_linhas_curtas_para_o_claude_code(name):
 def test_marcadores_de_pagina():
     text = md("diario_citel.pdf")
     assert "<!-- página 2 -->" in text and "<!-- página 3 -->" in text
+
+
+def test_links_viram_markdown_sem_duplicar_enderecos_visiveis():
+    text = md("links.pdf")
+    assert "consulte a [documentação da API de pedidos](https://example.com/docs/api-pedidos) e confirme" in text
+    # link quebrado em tres linhas continua um link so
+    assert ("[manual de cadastro de clientes e fornecedores da empresa]"
+            "(https://example.com/manuais/cadastro-de-clientes), revisado em 2025.") in text
+    assert "Portal: https://portal.example.com/inicio\n" in text  # endereco visivel nao vira [url](url)
+    assert "Dúvidas: suporte@example.com ou leia os [termos de uso](https://example.com/termos)." in text
+    assert "Atalho interno: ir para o fim." in text  # link interno do documento fica so o texto
+    assert "| ERP | [Manual do ERP](https://example.com/erp) |" in text

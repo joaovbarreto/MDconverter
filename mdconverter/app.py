@@ -22,8 +22,9 @@ MARKER = "<!-- ALLtoMD"
 log = logging.getLogger("alltomd")
 
 _SKIP_NAMES = {"desktop.ini", "thumbs.db", ".ds_store"}
-_SKIP_SUFFIXES = {".md", ".exe", ".pyw", ".py", ".lnk", ".ini", ".tmp", ".crdownload", ".part", ".partial",
-                  ".download", ".lock", ".bak"}
+# Programas, atalhos e temporarios ficam de fora sem aparecer em "Ignorados" (ex.: run.bat da versao 1).
+_SKIP_SUFFIXES = {".md", ".exe", ".pyw", ".py", ".bat", ".cmd", ".sh", ".ps1", ".lnk", ".url", ".ini", ".tmp",
+                  ".crdownload", ".part", ".partial", ".download", ".lock", ".bak"}
 
 
 @dataclass

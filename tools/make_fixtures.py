@@ -331,8 +331,26 @@ LONG_TABLE = """
     for i in range(1, 61)
 ) + "</tbody></table><p>Texto depois da tabela.</p>"
 
+LINKS = """
+<h1>Guia de integração</h1>
+<p>Antes de começar, consulte a <a href="https://example.com/docs/api-pedidos">documentação da API de pedidos</a>
+e confirme o ambiente com o time de infraestrutura.</p>
+<p style="width:62mm">O cadastro segue as regras do <a href="https://example.com/manuais/cadastro-de-clientes">manual
+de cadastro de clientes e fornecedores da empresa</a>, revisado em 2025.</p>
+<p>Portal: <a href="https://portal.example.com/inicio">https://portal.example.com/inicio</a></p>
+<p>Dúvidas: <a href="mailto:suporte@example.com">suporte@example.com</a> ou leia os
+<a href="https://example.com/termos">termos de uso.</a></p>
+<p>Atalho interno: <a href="#fim">ir para o fim</a>.</p>
+<table class="zebra">
+  <tr><th>Sistema</th><th>Manual</th></tr>
+  <tr><td>ERP</td><td><a href="https://example.com/erp">Manual do ERP</a></td></tr>
+  <tr><td>WMS</td><td><a href="https://example.com/wms">Manual do WMS</a></td></tr>
+</table>
+<p id="fim">Fim do guia.</p>
+"""
 
-def _print_pdfs(tmp: Path) -> None:
+
+def _print_pdfs(tmp: Path, only: set[str] | None = None) -> None:
     from playwright.sync_api import sync_playwright
 
     # Corpo em Carlito (metricas do Calibri, TrueType: nome e flags preservados) e codigo
@@ -346,7 +364,9 @@ def _print_pdfs(tmp: Path) -> None:
         "ticket_1743504.pdf": (TICKET, "Autcom · Relatório de ticket", arial),
         "duas_colunas.pdf": (TWO_COLUMNS, "Boletim interno", inter),
         "tabela_longa.pdf": (LONG_TABLE, "Tabela longa", inter),
+        "links.pdf": (LINKS, "Guia de integração", carlito),
     }
+    docs = {name: doc for name, doc in docs.items() if only is None or name in only}
     exe = glob.glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome")
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=exe[0] if exe else None)

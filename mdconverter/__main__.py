@@ -31,6 +31,12 @@ def main(argv: list[str] | None = None, default_folder: Path | None = None) -> i
     parser.add_argument("--relatorio", type=Path, help="grava o resumo neste arquivo")
     parser.add_argument("--version", action="version", version=f"ALLtoMD {__version__}")
     args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            try:  # saida redirecionada no Windows usa cp1252: "✔" nao pode derrubar o resumo
+                stream.reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
     setup_logging()
 
     try:

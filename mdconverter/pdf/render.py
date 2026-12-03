@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 
-from ..mdtext import code_fence, inline_code, render_table
+from ..mdtext import code_fence, inline_code, markdown_link, render_table
 from .model import Block, Run
 
 _SQL_START = re.compile(
@@ -40,15 +40,16 @@ def render_runs(runs: list[Run], allow_bold: bool = True, footnotes: set[str] | 
         if merged and r.text.isspace() and not merged[-1].sup:
             merged[-1].text += r.text
             continue
-        if merged and merged[-1].code == r.code and merged[-1].sup == r.sup \
+        if merged and merged[-1].code == r.code and merged[-1].sup == r.sup and merged[-1].link == r.link \
                 and (merged[-1].bold == r.bold or r.code):
             merged[-1].text += r.text
         elif merged and merged[-1].text.isspace() and len(merged) > 1 and not r.sup \
-                and merged[-2].code == r.code and merged[-2].bold == r.bold and not merged[-2].sup:
+                and merged[-2].code == r.code and merged[-2].bold == r.bold and not merged[-2].sup \
+                and merged[-2].link == r.link:
             ws = merged.pop().text
             merged[-1].text += ws + r.text
         else:
-            merged.append(Run(r.text, r.code, r.bold, r.sup))
+            merged.append(Run(r.text, r.code, r.bold, r.sup, r.link))
     out = []
     for k, r in enumerate(merged):
         text = re.sub(r"[ ]{2,}", " ", r.text) if not r.code else r.text
@@ -68,17 +69,24 @@ def render_runs(runs: list[Run], allow_bold: bool = True, footnotes: set[str] | 
         if re.fullmatch(r"[,.;:!?()\[\]]+", core):
             out.append(lead + core + trail)
             continue
+        prefix = punct = ""
+        if r.link:  # pontuacao nas pontas fica fora do link: "em: [texto](url)."
+            m = re.match(r"^([.,;:!?]+\s*)(.+)$", core)
+            if m:
+                prefix, core = m.group(1), m.group(2)
+            m = re.match(r"^(.+?)([.,;:!?]+)$", core)
+            if m:
+                core, punct = m.group(1), m.group(2)
         if r.code:
             m = re.match(r"^(.{2,}?)([,;:.])$", core)
             if m and m.group(1)[-1] not in ",;:.":
-                out.append(lead + inline_code(" ".join(m.group(1).split())) + m.group(2) + trail)
-                continue
+                core, punct = m.group(1), m.group(2) + punct
             piece = inline_code(" ".join(core.split()))
         elif r.bold and allow_bold:
             piece = f"**{core}**"
         else:
             piece = core
-        out.append(lead + piece + trail)
+        out.append(lead + prefix + markdown_link(piece, r.link, " ".join(core.split())) + punct + trail)
     text = "".join(out)
     text = text.replace("``", "` `") if "```" not in text else text
     # O fundo do codigo inline costuma gerar um espaco falso antes da pontuacao.

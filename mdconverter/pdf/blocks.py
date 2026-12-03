@@ -155,11 +155,18 @@ def _strip_marker(runs: list[Run], n: int) -> list[Run]:
         if len(r.text) <= n:
             n -= len(r.text)
             continue
-        out.append(Run(r.text[n:], r.code, r.bold, r.sup))
+        out.append(Run(r.text[n:], r.code, r.bold, r.sup, r.link))
         n = 0
     if out:
-        out[0] = Run(out[0].text.lstrip(), out[0].code, out[0].bold, out[0].sup)
+        out[0] = Run(out[0].text.lstrip(), out[0].code, out[0].bold, out[0].sup, out[0].link)
     return out
+
+
+def _shared_link(before: list[Run], after: list[Run]) -> str | None:
+    """Link que continua na linha seguinte: a juncao (espaco ou hifen) fica dentro dele."""
+    if before and after and before[-1].link and before[-1].link == after[0].link:
+        return before[-1].link
+    return None
 
 
 def _text_marker(row: Row) -> tuple[str, int, float] | None:
@@ -325,7 +332,7 @@ class Assembler:
                 stack.clear()
             kind = "fields" if row.is_fields else "para"
             if _size_key(row.size) in self.stats.cover_sizes:
-                runs = [Run(r.text, r.code, True, r.sup) for r in runs]
+                runs = [Run(r.text, r.code, True, r.sup, r.link) for r in runs]
             blocks.append(Block(kind, row.page, runs=runs, x0=row.x0, x1=row.x1, text_x0=row.x0, y0=row.y0,
                                 y1=row.y1, last_baseline=row.baseline, last_x1=row.x1, size=row.size))
             blocks[-1].bold_line = row.is_bold
@@ -348,7 +355,7 @@ class Assembler:
         elif re.search(r"[A-Za-zÀ-ÿ]-$", prev_text) and row.text[:1].islower():
             joiner = HYPHEN_JOIN
         if joiner:
-            block.runs.append(Run(joiner))
+            block.runs.append(Run(joiner, link=_shared_link(block.runs, runs)))
         block.runs += runs
         block.last_baseline = row.baseline
         block.last_x1 = row.x1
@@ -425,7 +432,7 @@ def merge_pages(pages: list[list[Block]], scanned: set[int] | None = None) -> li
             elif prev.kind in ("para", "item") and first.kind == "para" and _starts_lower(first) \
                     and not _END_SENTENCE.search(prev.plain()) and abs(prev.size - first.size) <= 0.6:
                 hyphen = re.search(r"[A-Za-zÀ-ÿ]-$", prev.plain())
-                prev.runs += [Run(HYPHEN_JOIN if hyphen else " ")] + first.runs
+                prev.runs += [Run(HYPHEN_JOIN if hyphen else " ", link=_shared_link(prev.runs, first.runs))] + first.runs
                 joined = True
             if joined:
                 blocks = blocks[1:]

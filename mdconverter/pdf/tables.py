@@ -175,10 +175,11 @@ def _cell_text(chars: list[Char], right: float) -> str:
                 runs.append(Run(" "))
             code = ch.mono and not ch.c.isspace()
             sup = ch.sup and ch.c.isdigit()
-            if runs and runs[-1].code == code and runs[-1].sup == sup and not runs[-1].text.isspace():
+            if runs and runs[-1].code == code and runs[-1].sup == sup and runs[-1].link == ch.link \
+                    and not runs[-1].text.isspace():
                 runs[-1].text += ch.c
             else:
-                runs.append(Run(ch.c, code, False, sup))
+                runs.append(Run(ch.c, code, False, sup, ch.link))
         prev_last = ln[-1]
     return render_runs(runs, allow_bold=False)
 

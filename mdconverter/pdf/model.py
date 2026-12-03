@@ -18,16 +18,18 @@ class Char:
     italic: bool
     mono: bool = False
     sup: bool = False
+    link: str | None = None
 
 
 @dataclass
 class Run:
-    """Trecho de texto com um unico estilo (codigo/negrito/sobrescrito)."""
+    """Trecho de texto com um unico estilo (codigo/negrito/sobrescrito/link)."""
 
     text: str
     code: bool = False
     bold: bool = False
     sup: bool = False
+    link: str | None = None
 
 
 @dataclass
@@ -81,10 +83,11 @@ class Line:
             if ch.c.isspace() and runs and not runs[-1].sup:
                 runs[-1].text += ch.c
                 continue
-            if runs and runs[-1].code == code and runs[-1].bold == bold and runs[-1].sup == sup:
+            if runs and runs[-1].code == code and runs[-1].bold == bold and runs[-1].sup == sup \
+                    and runs[-1].link == ch.link:
                 runs[-1].text += ch.c
             else:
-                runs.append(Run(ch.c, code, bold, sup))
+                runs.append(Run(ch.c, code, bold, sup, ch.link))
         return runs
 
 

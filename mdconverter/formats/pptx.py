@@ -3,7 +3,7 @@ from __future__ import annotations
 import zipfile
 from pathlib import Path
 
-from ..mdtext import finalize, render_table
+from ..mdtext import finalize, markdown_link, render_table
 from ..result import Conversion, ConversionError
 
 
@@ -14,10 +14,44 @@ def _shape_alt(shape) -> str:  # noqa: ANN001 - objetos do python-pptx
         return ""
 
 
+def _address(run) -> str | None:  # noqa: ANN001
+    try:
+        return run.hyperlink.address
+    except Exception:  # noqa: BLE001 - relacao de link quebrada no arquivo
+        return None
+
+
+def _paragraph_text(p) -> str:  # noqa: ANN001
+    """Texto do paragrafo com os hyperlinks como [texto](endereco)."""
+    groups: list[list] = []
+    for r in p.runs:
+        address = _address(r)
+        if groups and groups[-1][0] == address:
+            groups[-1][1] += r.text
+        else:
+            groups.append([address, r.text])
+    if not any(address for address, _ in groups):
+        return "".join(r.text for r in p.runs)
+    out = []
+    for address, text in groups:
+        core = text.strip()
+        if address and core:
+            text = text[: len(text) - len(text.lstrip())] + markdown_link(core, address) + text[len(text.rstrip()):]
+        out.append(text)
+    return "".join(out)
+
+
+def _cell_text(cell) -> str:  # noqa: ANN001
+    paragraphs = cell.text_frame.paragraphs
+    if not any(_address(r) for p in paragraphs for r in p.runs):
+        return cell.text
+    return "\n".join(_paragraph_text(p) for p in paragraphs)
+
+
 def _text_frame(frame, bullets: bool) -> list[str]:  # noqa: ANN001
     out = []
     for p in frame.paragraphs:
-        text = "".join(r.text for r in p.runs).strip() or p.text.strip()
+        text = _paragraph_text(p).strip() or p.text.strip()
         if not text:
             continue
         level = p.level or 0
@@ -40,7 +74,7 @@ def _shapes(shapes, parts: list[str], skip=None) -> None:  # noqa: ANN001
         if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
             _shapes(shape.shapes, parts)
         elif getattr(shape, "has_table", False) and shape.has_table:
-            rows = [[cell.text for cell in row.cells] for row in shape.table.rows]
+            rows = [[_cell_text(cell) for cell in row.cells] for row in shape.table.rows]
             parts.append(render_table(rows))
         elif getattr(shape, "has_chart", False) and shape.has_chart:
             chart = shape.chart

@@ -179,9 +179,33 @@ def _insert_missing_spaces(chars: list[Char]) -> list[Char]:
     return out
 
 
+def page_links(page: pymupdf.Page) -> list[tuple[pymupdf.Rect, str]]:
+    """Links para fora do documento (sites, e-mails); links internos (sumario) ficam de fora."""
+    out = []
+    try:
+        links = page.get_links()
+    except Exception:  # noqa: BLE001 - anotacao quebrada nao impede a conversao
+        return out
+    for link in links:
+        uri = (link.get("uri") or "").strip()
+        if link.get("kind") == pymupdf.LINK_URI and uri and not uri.startswith("#"):
+            out.append((pymupdf.Rect(link["from"]) + (-1, -1, 1, 1), uri))
+    return out
+
+
+def _assign_links(chars: list[Char], links: list[tuple[pymupdf.Rect, str]]) -> None:
+    for ch in chars:
+        cx, cy = (ch.x0 + ch.x1) / 2, (ch.y0 + ch.y1) / 2
+        for rect, uri in links:
+            if rect.x0 <= cx <= rect.x1 and rect.y0 <= cy <= rect.y1:
+                ch.link = uri
+                break
+
+
 def extract_raw(page: pymupdf.Page) -> tuple[list[list[Char]], int]:
     """Caracteres de cada linha horizontal da pagina e a quantidade de caracteres ilegiveis."""
     raw = page.get_text("rawdict", flags=TEXT_FLAGS)
+    links = page_links(page)
     out: list[list[Char]] = []
     unreadable = 0
     for block in raw.get("blocks", []):
@@ -218,6 +242,8 @@ def extract_raw(page: pymupdf.Page) -> tuple[list[list[Char]], int]:
                     for ch in chars[first_char:]:
                         ch.sup = True
             if chars and not all(ch.c.isspace() or ch.c == "\u00ad" for ch in chars):
+                if links:
+                    _assign_links(chars, links)
                 out.append(chars)
     return out, unreadable
 

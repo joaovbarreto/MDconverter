@@ -6,7 +6,7 @@ import warnings
 import zipfile
 from pathlib import Path
 
-from ..mdtext import finalize, render_table
+from ..mdtext import finalize, markdown_link, render_table
 from ..result import Conversion, ConversionError
 
 _BIG_FILE = 15 * 1024 * 1024  # acima disso: modo leve (sem celulas mescladas nem formulas)
@@ -86,7 +86,11 @@ def convert_xlsx(path: Path) -> Conversion:
                         raw = fws.cell(row=r, column=c).value
                         if isinstance(raw, str) and raw.startswith("="):
                             value = raw
-                    cells.append(format_value(value, getattr(cell, "number_format", "General")))
+                    text = format_value(value, getattr(cell, "number_format", "General"))
+                    link = getattr(cell, "hyperlink", None)  # (o modo leve, de arquivos grandes, nao le links)
+                    if text and link is not None and getattr(link, "target", None):
+                        text = markdown_link(text, link.target)
+                    cells.append(text)
                 rows.append(cells)
             if not light and ws.merged_cells.ranges:
                 for rng in ws.merged_cells.ranges:
