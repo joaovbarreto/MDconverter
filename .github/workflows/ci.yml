@@ -38,7 +38,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -r requirements.txt "pyinstaller==6.*"
       - run: python packaging/build.py
-      - name: Teste do executavel (duplo clique numa pasta com documentos)
+      - name: Teste do executavel convertendo uma pasta (sem janela)
         shell: pwsh
         run: |
           $dir = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\pasta"
@@ -54,6 +54,36 @@ jobs:
           }
           $json = (Select-String -Path "$dir\diario_citel.md" -Pattern '^```json').Count
           if ($json -ne 6) { throw "Esperava 6 blocos JSON, achei $json" }
+      - name: Teste do executavel com a janela de resultado (duplo clique)
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\pasta"
+          $logPath = "$env:LOCALAPPDATA\ALLtoMD\ALLtoMD.log"
+          function Get-Opened { if (Test-Path $logPath) { @(Select-String -Path $logPath -Pattern "Janela de resultado aberta").Count } else { 0 } }
+          $before = Get-Opened
+          $env:ALLTOMD_FECHAR_JANELA = "6"
+          $p = Start-Process -FilePath "$dir\ALLtoMD.exe" -WorkingDirectory $dir -PassThru
+          $null = $p.Handle
+          $deadline = (Get-Date).AddSeconds(120)
+          while ((Get-Opened) -le $before -and -not $p.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
+          Start-Sleep -Seconds 2
+          try {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:RUNNER_TEMP\janela-windows.png")
+          } catch { Write-Warning "Sem captura de tela: $_" }
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "A janela nao fechou sozinha" }
+          if ($p.ExitCode -ne 0) { throw "ALLtoMD.exe terminou com codigo $($p.ExitCode)" }
+          if ((Get-Opened) -le $before) { throw "A janela de resultado nao abriu:`n$(Get-Content $logPath -Raw)" }
+          Select-String -Path $logPath -Pattern "Janela de resultado" | Select-Object -Last 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: janela-windows
+          path: ${{ runner.temp }}/janela-windows.png
+          if-no-files-found: ignore
       - name: SHA-256
         shell: pwsh
         run: |

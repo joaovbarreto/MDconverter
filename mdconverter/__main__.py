@@ -88,8 +88,10 @@ def _fatal(message: str, quiet: bool) -> None:
         root.withdraw()
         messagebox.showerror("ALLtoMD", message)
         root.destroy()
-    except Exception:  # noqa: BLE001
-        if sys.stderr:
+    except Exception:  # noqa: BLE001 - sem Tk: caixa nativa do Windows ou terminal
+        from .winmsg import native_message
+
+        if not native_message(message, error=True) and sys.stderr:
             sys.stderr.write(message + "\n")
 
 

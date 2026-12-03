@@ -7,8 +7,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .app import Report
+from .app import Report, log
 from .formats import supported_extensions
+from .winmsg import native_message
 
 GREEN, ORANGE, RED, GRAY = "#1a7f37", "#b35900", "#c62828", "#57606a"
 
@@ -112,8 +113,10 @@ def show(report: Report) -> None:
         from tkinter import font as tkfont
 
         root = tk.Tk()
-    except Exception:  # noqa: BLE001 - sem interface grafica: resumo no terminal
-        sys.stdout and sys.stdout.write(text_report(report))
+    except Exception:  # noqa: BLE001 - sem Tk: caixa nativa do Windows ou resumo no terminal
+        log.exception("Janela de resultado indisponivel")
+        if not native_message(text_report(report), bool(report.failed)) and sys.stdout:
+            sys.stdout.write(text_report(report))
         return
 
     title, color = summary(report)
@@ -178,4 +181,8 @@ def show(report: Report) -> None:
     _bring_to_front(root)
     ok.focus_set()
     root.after(400, lambda: root.attributes("-topmost", False))
+    auto_close = os.environ.get("ALLTOMD_FECHAR_JANELA")  # testes automaticos do .exe: fecha sozinha
+    if auto_close:
+        root.after(int(float(auto_close) * 1000), close)
+    log.info("Janela de resultado aberta: %s", title)
     root.mainloop()
