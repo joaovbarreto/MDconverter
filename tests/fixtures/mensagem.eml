@@ -1,0 +1,23 @@
+From: Maria <maria@example.com>
+To: suporte@example.com
+Subject: =?utf-8?q?Pedido_n=C3=A3o_integrado?=
+Date: Mon, 01 Dec 2025 08:12:00 -0300
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=XYZ
+
+--XYZ
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Bom dia,
+
+O pedido 998877 não entrou no ERP.
+
+Maria
+--XYZ
+Content-Type: application/pdf
+Content-Disposition: attachment; filename="log.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0=
+--XYZ--

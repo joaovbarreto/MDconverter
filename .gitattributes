@@ -1,4 +1,13 @@
-# Garante que os launchers funcionem no Windows (.bat) e no Linux/Mac (.sh)
+# Launchers funcionando no Windows (.bat) e no Linux/Mac (.sh)
 *.bat text eol=crlf
 *.sh  text eol=lf
 *.py  text eol=lf
+*.pyw text eol=lf
+*.yml text eol=lf
+*.md  text eol=lf
+*.toml text eol=lf
+*.txt text eol=lf
+
+# Arquivos de teste sao comparados byte a byte (ex.: CSV em cp1252 com CRLF)
+tests/fixtures/** -text
+*.ico binary

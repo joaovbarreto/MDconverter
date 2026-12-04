@@ -5,24 +5,8 @@ venv/
 build/
 dist/
 *.spec
+.pytest_cache/
 
-# Arquivos que passam pelas pastas de trabalho nao devem ir para o git
-MDtoPDF/*.md
-MDtoPDF/PDFs/*
-!MDtoPDF/PDFs/.gitkeep
-PDFtoMD/*.pdf
-PDFtoMD/MDs/*
-!PDFtoMD/MDs/.gitkeep
-allPDFtoMD/*.pdf
-allPDFtoMD/MDs/*
-!allPDFtoMD/MDs/.gitkeep
-ALLtoMD/*.pdf
-ALLtoMD/*.docx
-ALLtoMD/*.xlsx
-ALLtoMD/*.csv
-ALLtoMD/*.html
-ALLtoMD/*.htm
-ALLtoMD/*.txt
-ALLtoMD/*.rtf
-ALLtoMD/MDs/*
-!ALLtoMD/MDs/.gitkeep
+# Pasta de trabalho: no git fica so o lancador; documentos e .md convertidos ficam so na sua maquina
+ALLtoMD/*
+!ALLtoMD/ALLtoMD.pyw
