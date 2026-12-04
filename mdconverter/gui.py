@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .app import Report, log
 from .formats import supported_extensions
-from .winmsg import native_message
+from .winmsg import native_message, set_window_icon
 
 GREEN, ORANGE, RED, GRAY = "#1a7f37", "#b35900", "#c62828", "#57606a"
 
@@ -113,6 +113,7 @@ def show(report: Report) -> None:
         from tkinter import font as tkfont
 
         root = tk.Tk()
+        set_window_icon(root)
     except Exception:  # noqa: BLE001 - sem Tk: caixa nativa do Windows ou resumo no terminal
         log.exception("Janela de resultado indisponivel")
         if not native_message(text_report(report), bool(report.failed)) and sys.stdout:

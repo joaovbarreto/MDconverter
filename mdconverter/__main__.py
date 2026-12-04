@@ -84,7 +84,10 @@ def _fatal(message: str, quiet: bool) -> None:
         import tkinter as tk
         from tkinter import messagebox
 
+        from .winmsg import set_window_icon
+
         root = tk.Tk()
+        set_window_icon(root)
         root.withdraw()
         messagebox.showerror("ALLtoMD", message)
         root.destroy()

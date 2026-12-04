@@ -138,7 +138,10 @@ def ensure_requirements(script: Path, args: list[str]) -> bool:
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
         except Exception:  # noqa: BLE001
             pass
+    from .winmsg import set_window_icon
+
     root = tk.Tk()
+    set_window_icon(root)
     root.withdraw()
     items = "\n".join(f"   • {m}" for m in missing)
     manual = (f"Para instalar à mão, rode o install.bat da pasta do projeto:\n{REQUIREMENTS.parent}\n\n"
