@@ -16,6 +16,7 @@ dependencies = [
     "striprtf>=0.0.26",
     "Send2Trash>=1.8",
     "Pillow>=10",
+    "pystray>=0.19; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
@@ -35,7 +36,7 @@ build-backend = "setuptools.build_meta"
 include = ["mdconverter*"]
 
 [tool.setuptools.package-data]
-mdconverter = ["tessdata/*"]
+mdconverter = ["tessdata/*", "assets/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "mdconverter.__version__" }

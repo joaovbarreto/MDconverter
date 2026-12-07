@@ -47,16 +47,24 @@ def lines(report: Report) -> list[tuple[str, str]]:
             out.append((f"    {r.error}", "errdetail"))
     if not report.results:
         exts = " ".join(e.lstrip(".") for e in supported_extensions())
-        out.append(("Coloque nesta pasta os arquivos que quer converter e execute de novo.", ""))
+        if report.watching:
+            out.append(("Coloque nesta pasta os arquivos que quer converter: o ALLtoMD converte sozinho "
+                        "enquanto estiver na bandeja (perto do relógio).", ""))
+        else:
+            out.append(("Coloque nesta pasta os arquivos que quer converter e execute de novo.", ""))
         out.append((f"Formatos aceitos: {exts}", "muted"))
     if report.ignored:
         out.append(("", ""))
         out.append(("Ignorados:", "muted"))
         out += [(f"    {name} — {reason}", "muted") for name, reason in report.ignored]
-    if report.removed:
+    if report.trashed or report.removed:
         out.append(("", ""))
+    if report.trashed:
+        names = ", ".join(report.trashed[:5]) + ("…" if len(report.trashed) > 5 else "")
+        out.append((f"Originais convertidos enviados para a Lixeira: {names}", "muted"))
+    if report.removed:
         names = ", ".join(report.removed[:5]) + ("…" if len(report.removed) > 5 else "")
-        out.append((f"Removidos {len(report.removed)} .md antigos (enviados para a Lixeira): {names}", "muted"))
+        out.append((f".md de conversões anteriores enviados para a Lixeira: {names}", "muted"))
     return out
 
 
@@ -106,13 +114,14 @@ def _bring_to_front(root) -> None:  # noqa: ANN001 - tk.Tk
             pass
 
 
-def show(report: Report) -> None:
+def show(report: Report, master=None) -> None:  # noqa: ANN001 - raiz do tkinter da bandeja
+    """Janela de resultado. Com `master` (modo bandeja) abre por cima e espera fechar, sem novo Tk."""
     try:
         _prepare_windows()
         import tkinter as tk
         from tkinter import font as tkfont
 
-        root = tk.Tk()
+        root = tk.Toplevel(master) if master is not None else tk.Tk()
         set_window_icon(root)
     except Exception:  # noqa: BLE001 - sem Tk: caixa nativa do Windows ou resumo no terminal
         log.exception("Janela de resultado indisponivel")
@@ -126,9 +135,9 @@ def show(report: Report) -> None:
     root.resizable(True, True)
     base = tkfont.nametofont("TkDefaultFont")
     family = "Segoe UI" if os.name == "nt" else base.actual("family")
-    head_font = tkfont.Font(family=family, size=13, weight="bold")
-    body_font = tkfont.Font(family=family, size=10)
-    small_font = tkfont.Font(family=family, size=9)
+    head_font = (family, 13, "bold")
+    body_font = (family, 10)
+    small_font = (family, 9)
 
     frame = tk.Frame(root, bg="white", padx=18, pady=14)
     frame.pack(fill="both", expand=True)
@@ -151,7 +160,7 @@ def show(report: Report) -> None:
         scroll.pack(side="right", fill="y")
     text.tag_configure("ok", foreground="#1f2328")
     text.tag_configure("warn", foreground=ORANGE)
-    text.tag_configure("err", foreground=RED, font=tkfont.Font(family=family, size=10, weight="bold"))
+    text.tag_configure("err", foreground=RED, font=(family, 10, "bold"))
     text.tag_configure("errdetail", foreground="#1f2328")
     text.tag_configure("muted", foreground=GRAY)
     for line, tag in detail:
@@ -186,4 +195,7 @@ def show(report: Report) -> None:
     if auto_close:
         root.after(int(float(auto_close) * 1000), close)
     log.info("Janela de resultado aberta: %s", title)
-    root.mainloop()
+    if master is not None:
+        root.wait_window()
+    else:
+        root.mainloop()

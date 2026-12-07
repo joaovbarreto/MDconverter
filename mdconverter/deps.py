@@ -39,11 +39,22 @@ def installed_versions() -> dict[str, str]:
     return found
 
 
+def _marker_applies(marker: str) -> bool:
+    m = re.fullmatch(r"sys_platform\s*(==|!=)\s*[\"']([^\"']+)[\"']", marker.strip())
+    if not m:
+        return True
+    return (sys.platform == m.group(2)) == (m.group(1) == "==")
+
+
 def missing_requirements(requirements: str, installed: dict[str, str]) -> list[str]:
     """Linhas do requirements.txt nao atendidas: pacote ausente ou fora da faixa de versao."""
     missing = []
     for raw in requirements.splitlines():
         line = raw.split("#", 1)[0].strip()
+        if ";" in line:  # marcador de ambiente, ex.: pystray>=0.19; sys_platform == "win32"
+            line, marker = (part.strip() for part in line.split(";", 1))
+            if not _marker_applies(marker):
+                continue
         match = re.match(r"([A-Za-z0-9][A-Za-z0-9_.-]*)(.*)", line)
         if not match:
             continue
