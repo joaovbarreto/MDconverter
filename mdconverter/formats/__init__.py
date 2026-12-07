@@ -16,6 +16,25 @@ def _pdf(path: Path) -> Conversion:
     return convert_pdf(path)
 
 
+def _image(path: Path) -> Conversion:
+    from dataclasses import replace
+
+    from ..pdf import convert_pdf
+    from ..pdf.ocr import available, image_to_pdf
+    from ..result import ConversionError
+
+    if not available():
+        raise ConversionError("O modelo de OCR (tessdata/por.traineddata) não foi encontrado nesta instalação.")
+    try:
+        data = image_to_pdf(path)
+    except Exception as exc:  # noqa: BLE001 - o Pillow levanta varios tipos
+        raise ConversionError("Não consegui abrir a imagem: o arquivo está corrompido ou num formato incomum.") from exc
+    result = convert_pdf(path, data)
+    pages = result.details.split()[0]
+    details = "imagem lida por OCR" if pages == "1" else f"imagem com {pages} quadros lida por OCR"
+    return replace(result, details=details, warnings=[w for w in result.warnings if "OCR" not in w])
+
+
 def _docx(path: Path) -> Conversion:
     from .docx import convert_docx
 
@@ -74,6 +93,8 @@ CONVERTERS: dict[str, Converter] = {
     ".txt": _txt, ".log": _txt,
     ".rtf": _rtf,
     ".eml": _eml,
+    ".png": _image, ".jpg": _image, ".jpeg": _image, ".tif": _image, ".tiff": _image, ".bmp": _image,
+    ".gif": _image, ".webp": _image,
 }
 
 # Formatos conhecidos que ainda nao convertemos, com a saida para o usuario.
@@ -88,11 +109,6 @@ UNSUPPORTED = {
     ".pages": "Pages: exporte como Word (.docx) ou PDF.",
     ".numbers": "Numbers: exporte como Excel (.xlsx).",
     ".key": "Keynote: exporte como PowerPoint (.pptx) ou PDF.",
-    ".png": "Imagem (.png): sem texto para extrair (seria preciso OCR).",
-    ".jpg": "Imagem (.jpg): sem texto para extrair (seria preciso OCR).",
-    ".jpeg": "Imagem (.jpeg): sem texto para extrair (seria preciso OCR).",
-    ".tif": "Imagem (.tif): sem texto para extrair (seria preciso OCR).",
-    ".tiff": "Imagem (.tiff): sem texto para extrair (seria preciso OCR).",
     ".zip": "Arquivo compactado (.zip): extraia o conteúdo nesta pasta.",
     ".rar": "Arquivo compactado (.rar): extraia o conteúdo nesta pasta.",
     ".7z": "Arquivo compactado (.7z): extraia o conteúdo nesta pasta.",

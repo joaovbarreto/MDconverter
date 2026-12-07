@@ -11,10 +11,12 @@ from ..mdtext import finalize
 from ..result import Conversion, ConversionError
 from .blocks import (HYPHEN_JOIN, Assembler, body_size_of, column_rights, doc_stats, merge_pages,
                      normalize_numbered_headings)
-from .extract import add_font_votes, assign_vector_bullets, build_lines, extract_raw, mono_fonts, page_graphics
+from .extract import (Graphics, add_font_votes, assign_vector_bullets, build_lines, extract_raw, mono_fonts,
+                      page_graphics)
 from .layout import (aligned_field_tables, build_rows, find_furniture, key_value_lists, reading_order,
                      split_side_labels)
 from .model import Block, Line, Table
+from .ocr import ocr_page
 from .render import SUP_CLOSE, SUP_OPEN, render_blocks
 from .tables import build_cards, build_tables, table_candidates
 
@@ -24,9 +26,9 @@ pymupdf.TOOLS.mupdf_display_errors(False)
 pymupdf.TOOLS.mupdf_display_warnings(False)
 
 
-def _open(path: Path) -> pymupdf.Document:
+def _open(path: Path, data: bytes | None = None) -> pymupdf.Document:
     try:
-        doc = pymupdf.open(path)
+        doc = pymupdf.open("pdf", data) if data is not None else pymupdf.open(path)
     except Exception as exc:  # noqa: BLE001 - o PyMuPDF levanta varios tipos
         raise ConversionError("O arquivo não é um PDF válido ou está corrompido.") from exc
     if doc.needs_pass and not doc.authenticate(""):
@@ -51,24 +53,31 @@ def _page_ranges(numbers: list[int]) -> str:
     return ", ".join(parts)
 
 
-def convert_pdf(path: Path) -> Conversion:
-    doc = _open(path)
+def convert_pdf(path: Path, data: bytes | None = None) -> Conversion:
+    doc = _open(path, data)
     try:
         raw_pages = []
         votes: dict[str, list[int]] = {}
         heights: list[float] = []
         scanned: list[int] = []
+        read_by_ocr: list[int] = []
         garbled: list[int] = []
         for pno, page in enumerate(doc):
             graphics = page_graphics(page)
             raw, unreadable = extract_raw(page)
-            add_font_votes(raw, votes)
             visible = sum(1 for chars in raw for ch in chars if not ch.c.isspace())
             if visible < 20:
                 area = page.rect.width * page.rect.height or 1
                 covered = sum(r.width * r.height for r in graphics.images)
                 if covered >= 0.3 * area:
+                    ocr_lines, ocr_height = ocr_page(page)
+                    if ocr_lines:
+                        read_by_ocr.append(pno + 1)
+                        raw_pages.append((ocr_lines, Graphics(), []))
+                        heights.append(ocr_height)
+                        continue
                     scanned.append(pno + 1)
+            add_font_votes(raw, votes)
             if unreadable > 30 and unreadable > 0.3 * max(1, visible):
                 garbled.append(pno + 1)
             cands = table_candidates(page, graphics.table_area, graphics.drawings)
@@ -99,8 +108,8 @@ def convert_pdf(path: Path) -> Conversion:
 
     if len(scanned) == n_pages:
         raise ConversionError(
-            "Este PDF é digitalizado (só imagens): não há texto para extrair. "
-            "Seria preciso passar um OCR antes de converter.")
+            "Este arquivo é só imagem e o OCR não reconheceu texto nele (imagem muito pequena, borrada "
+            "ou sem texto). Se possível, escaneie de novo com mais resolução (300 dpi).")
     if not any(pages_lines) and not any(pages_tables):
         raise ConversionError("O PDF não tem texto que possa ser extraído.")
 
@@ -118,7 +127,7 @@ def convert_pdf(path: Path) -> Conversion:
     for pno, rows in enumerate(pages_rows):
         blocks = assembler.page(rows, column_rights(rows))
         pages_blocks.append(blocks)
-    blocks = merge_pages(pages_blocks, set(scanned))
+    blocks = merge_pages(pages_blocks, set(scanned), set(read_by_ocr))
     normalize_numbered_headings(blocks)
     footnotes = {b.marker for b in blocks if b.kind == "footnote"}
 
@@ -126,8 +135,10 @@ def convert_pdf(path: Path) -> Conversion:
     if not any(b.kind == "heading" and b.level == 1 for b in blocks):
         parts.insert(0, f"# {path.stem}")
     warnings = []
+    if read_by_ocr:
+        warnings.append(f"Páginas lidas por OCR (confira nomes e números): {_page_ranges(read_by_ocr)}.")
     if scanned:
-        warnings.append(f"Páginas digitalizadas (sem texto, precisariam de OCR): {_page_ranges(scanned)}.")
+        warnings.append(f"Páginas digitalizadas em que o OCR não achou texto: {_page_ranges(scanned)}.")
     if garbled:
         warnings.append(f"Páginas com fonte sem mapeamento de caracteres (texto pode sair ilegível): "
                         f"{_page_ranges(garbled)}.")

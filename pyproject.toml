@@ -15,6 +15,7 @@ dependencies = [
     "markdownify>=1.1",
     "striprtf>=0.0.26",
     "Send2Trash>=1.8",
+    "Pillow>=10",
 ]
 
 [project.optional-dependencies]
@@ -32,6 +33,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["mdconverter*"]
+
+[tool.setuptools.package-data]
+mdconverter = ["tessdata/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "mdconverter.__version__" }

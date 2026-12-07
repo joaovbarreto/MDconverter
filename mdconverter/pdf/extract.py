@@ -216,8 +216,10 @@ def _assign_links(chars: list[Char], links: list[tuple[pymupdf.Rect, str]]) -> N
 
 def extract_raw(page: pymupdf.Page) -> tuple[list[list[Char]], int]:
     """Caracteres de cada linha horizontal da pagina e a quantidade de caracteres ilegiveis."""
-    raw = page.get_text("rawdict", flags=TEXT_FLAGS)
-    links = page_links(page)
+    return chars_from_rawdict(page.get_text("rawdict", flags=TEXT_FLAGS), page_links(page))
+
+
+def chars_from_rawdict(raw: dict, links: list[tuple[pymupdf.Rect, str]]) -> tuple[list[list[Char]], int]:
     out: list[list[Char]] = []
     unreadable = 0
     for block in raw.get("blocks", []):
@@ -296,7 +298,7 @@ def build_lines(raw_lines: list[list[Char]], pno: int, graphics: Graphics, mono:
         for ch in chars:
             if ch.font in mono:
                 ch.mono = True
-        for run, uniform in _uniform_runs(chars):
+        for run, uniform in ([] if chars[0].font == "OCR" else _uniform_runs(chars)):  # OCR: avanco uniforme
             if uniform:
                 for ch in run:
                     ch.mono = True

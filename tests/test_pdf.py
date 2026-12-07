@@ -139,11 +139,30 @@ def test_tabela_longa_unida_entre_paginas():
     assert sum(1 for r in rows if r[0] == "Código") == 1
 
 
-def test_pagina_escaneada_avisada():
-    result = convert("escaneado.pdf")
+def test_pagina_escaneada_lida_por_ocr_e_avisada():
+    result = convert("escaneado.pdf")  # imagem de 60 dpi, de proposito ruim
     assert "Página com texto normal" in result.markdown
-    assert "imagem digitalizada" in result.markdown
-    assert any("digitalizadas" in w for w in result.warnings)
+    assert "<!-- página 2: texto lido por OCR, confira nomes e números -->" in result.markdown
+    assert "Requisito 476073" in result.markdown
+    assert result.warnings == ["Páginas lidas por OCR (confira nomes e números): 2."]
+
+
+class TestOCR:
+    def test_escaneamento_torto_e_sujo(self):
+        text = md("escaneado_200dpi.pdf")
+        assert "# Requisito 476073" in text
+        assert "## 1. CLIENTE" in text and "## 2. PRODUTO" in text
+        assert "- Validar limite de crédito antes de liberar o pedido" in text
+        assert "- Bloquear clientes com títulos vencidos há mais de 30 dias" in text
+        assert "gerente autorizar manualmente." in text  # linha quebrada voltou para o item
+        assert len(re.findall(r"\[CFG_[A-Z]+\]", text)) >= 6  # sublinhado que o OCR perde e restaurado
+        assert "`" not in text  # texto de OCR nao vira codigo
+
+    def test_foto_deitada_e_girada_e_lida(self):
+        result = convert("foto_documento.jpg")
+        assert result.details == "imagem lida por OCR"
+        assert "Requisito 476073" in result.markdown
+        assert "[CFG_LIMCRED]" in result.markdown
 
 
 def test_pdf_com_senha_tem_mensagem_clara():

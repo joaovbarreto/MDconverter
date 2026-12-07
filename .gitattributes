@@ -11,3 +11,4 @@
 # Arquivos de teste sao comparados byte a byte (ex.: CSV em cp1252 com CRLF)
 tests/fixtures/** -text
 *.ico binary
+*.traineddata binary

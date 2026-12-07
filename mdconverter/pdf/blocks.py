@@ -317,9 +317,10 @@ class Assembler:
                     marker = None
             if marker is not None and not row.is_fields:
                 md, strip, mx = marker
-                while stack and mx < stack[-1] - 3:
+                tol = max(3.0, 0.45 * row.size)  # recuo de subnivel real e bem maior que meia letra
+                while stack and mx < stack[-1] - tol:
                     stack.pop()
-                if not stack or mx > stack[-1] + 3:
+                if not stack or mx > stack[-1] + tol:
                     stack.append(mx)
                 body_runs = _strip_marker(runs, strip) if strip else runs
                 text_x0 = row.segments[0].chars[min(strip + 1, len(row.segments[0].chars) - 1)].x0 if strip \
@@ -427,13 +428,19 @@ def _starts_lower(block: Block) -> bool:
     return bool(text) and (text[0].islower() or text[0] in ",;)")
 
 
-def merge_pages(pages: list[list[Block]], scanned: set[int] | None = None) -> list[Block]:
+def merge_pages(pages: list[list[Block]], scanned: set[int] | None = None,
+                ocr: set[int] | None = None) -> list[Block]:
     scanned = scanned or set()
+    ocr = ocr or set()
     out: list[Block] = []
     for pno, blocks in enumerate(pages):
         blocks = list(blocks)
         if pno + 1 in scanned:
             out.append(Block("note", pno, marker=f"<!-- página {pno + 1}: imagem digitalizada, sem texto extraível -->"))
+            out += blocks
+            continue
+        if pno + 1 in ocr:
+            out.append(Block("note", pno, marker=f"<!-- página {pno + 1}: texto lido por OCR, confira nomes e números -->"))
             out += blocks
             continue
         if out and blocks:

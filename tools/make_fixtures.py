@@ -674,6 +674,32 @@ Ler antes de dormir em vez de ficar no celular, e reservar uma manhã por semana
 """
 
 
+def _realistic_scans() -> None:
+    """Escaneamento realista (200 dpi, torto 0,8°, sujeira, JPEG) e foto deitada do mesmo documento."""
+    import io
+    import random
+
+    import pymupdf
+    from PIL import Image, ImageFilter
+
+    src = pymupdf.open(OUT / "requisito_476073.pdf")
+    pix = src[0].get_pixmap(dpi=200, colorspace=pymupdf.csGRAY)
+    img = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+    img = img.rotate(0.8, expand=False, fillcolor=255, resample=Image.BICUBIC)
+    rnd = random.Random(1)
+    px = img.load()
+    for _ in range(40000):
+        px[rnd.randrange(img.width), rnd.randrange(img.height)] = rnd.choice((0, 120, 200))
+    img = img.filter(ImageFilter.GaussianBlur(0.6))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=55)
+    doc = pymupdf.open()
+    page = doc.new_page(width=src[0].rect.width, height=src[0].rect.height)
+    page.insert_image(page.rect, stream=buf.getvalue())
+    doc.save(OUT / "escaneado_200dpi.pdf", garbage=4, deflate=True)
+    img.crop((0, 0, img.width, img.height // 2)).rotate(90, expand=True).save(OUT / "foto_documento.jpg", quality=70)
+
+
 def _weasy_pdfs() -> None:
     from weasyprint import HTML
 
@@ -689,6 +715,7 @@ def main() -> None:
         _print_pdfs(tmp)
     _weasy_pdfs()
     _scanned_pdf()
+    _realistic_scans()
     _protected_pdf()
     _docx()
     _pptx()

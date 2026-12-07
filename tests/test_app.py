@@ -30,7 +30,7 @@ def no_trash(monkeypatch):
 def folder(tmp_path: Path) -> Path:
     for name in ("ticket_1743504.pdf", "manual.docx", "produtos_excel_br.csv", "protegido.pdf"):
         shutil.copy(FIXTURES / name, tmp_path / name)
-    (tmp_path / "foto.png").write_bytes(b"x")
+    (tmp_path / "fotos.zip").write_bytes(b"PK")
     (tmp_path / "~$manual.docx").write_bytes(b"lock")
     (tmp_path / "run.bat").write_text("@echo off\n", encoding="utf-8")  # sobra da versao 1
     (tmp_path / "minhas_notas.md").write_text("# minhas notas\n", encoding="utf-8")
@@ -52,8 +52,8 @@ def test_erro_claro_e_ignorados(folder: Path, no_trash):
     report = run_folder(folder)
     assert [r.source.name for r in report.failed] == ["protegido.pdf"]
     assert "senha" in report.failed[0].error
-    assert ("foto.png", "Imagem (.png): sem texto para extrair (seria preciso OCR).") in report.ignored
-    assert [name for name, _ in report.ignored] == ["foto.png"]  # sem o ~$ do Word e o run.bat da v1
+    assert ("fotos.zip", "Arquivo compactado (.zip): extraia o conteúdo nesta pasta.") in report.ignored
+    assert [name for name, _ in report.ignored] == ["fotos.zip"]  # sem o ~$ do Word e o run.bat da v1
 
 
 def test_limpa_md_antigo_gerado_mas_nunca_o_do_usuario(folder: Path, no_trash):
