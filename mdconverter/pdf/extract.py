@@ -63,6 +63,8 @@ class Graphics:
     images: list[pymupdf.Rect] = field(default_factory=list)
     drawings: list[dict] = field(default_factory=list)
     table_area: pymupdf.Rect | None = None  # regiao com linhas/retangulos que podem formar tabela
+    hrules: list[tuple[float, float, float]] = field(default_factory=list)  # linhas horizontais (x0, x1, y)
+    boxes: list[pymupdf.Rect] = field(default_factory=list)  # retangulos preenchidos (cards, caixas)
 
 
 def page_graphics(page: pymupdf.Page) -> Graphics:
@@ -73,18 +75,28 @@ def page_graphics(page: pymupdf.Page) -> Graphics:
         drawings = []
     if len(drawings) > 20000:
         drawings = []
+    # Fundo da pagina e molduras do tamanho do conteudo (comuns em relatorios com tema escuro) nao
+    # sao tabelas: com eles, a grade de tabela cobriria a pagina inteira e cortaria palavras.
+    page_area = page.rect.width * page.rect.height or 1
+    drawings = [d for d in drawings if d["rect"].width * d["rect"].height < 0.4 * page_area]
     g.drawings = drawings
     area = pymupdf.Rect()
     edges = 0
     for d in drawings:
         r = d["rect"]
         w, h = r.width, r.height
+        if h <= 1.6 and w >= 15:
+            g.hrules.append((r.x0, r.x1, (r.y0 + r.y1) / 2))
+        if d.get("fill") is not None and 25 <= h <= 220 and 40 <= w <= 330:
+            g.boxes.append(pymupdf.Rect(r))
         if (w >= 8 or h >= 8) and not (w <= 8.5 and h <= 8.5):
             edges += 1
             area |= r
         if (d.get("fill") is not None or d.get("color") is not None) and 1.2 <= w <= 8.5 and 1.2 <= h <= 8.5 \
                 and 0.6 <= w / h <= 1.67:
             g.bullets.append(r)
+        elif d.get("fill") is not None and 3 <= w <= 10 and h <= 1.5:
+            g.bullets.append(r)  # travessao desenhado como marcador ("– item")
         fill = d.get("fill")
         # Fundo de codigo inline: claro e neutro (cinza). Realce do Word e saturado (amarelo, verde...).
         if fill is not None and len(fill) == 3 and 6 <= h <= 24 and w >= 6 and sum(fill) / 3 >= 0.75 \
@@ -166,13 +178,13 @@ def _split_at_gaps(chars: list[Char]) -> list[list[Char]]:
     return [p for p in parts if any(not c.c.isspace() for c in p)]
 
 
-def _insert_missing_spaces(chars: list[Char]) -> list[Char]:
+def _insert_missing_spaces(chars: list[Char], word_gap: float = 0.0) -> list[Char]:
     out: list[Char] = []
     for ch in chars:
         if out and ch.c != " " and out[-1].c != " ":
             prev = out[-1]
             gap = ch.x0 - prev.x1
-            if gap > 0.22 * ch.size and not (prev.mono and ch.mono):
+            if gap > max(0.22 * ch.size, word_gap) and not (prev.mono and ch.mono):
                 out.append(Char(" ", prev.x1, prev.y0, ch.x0, prev.y1, prev.x1, prev.oy, prev.size,
                                 prev.font, prev.bold and ch.bold, False, prev.mono and ch.mono))
         out.append(ch)
@@ -248,9 +260,39 @@ def extract_raw(page: pymupdf.Page) -> tuple[list[list[Char]], int]:
     return out, unreadable
 
 
+def _collapse_tracking(chars: list[Char]) -> tuple[list[Char], float]:
+    """Letras espacadas ("D É F I C I T  D E") viram palavras ("DÉFICIT DE").
+
+    Titulos e rotulos com letter-spacing chegam com um vao regular entre todas as letras (alguns
+    geradores, como o WeasyPrint, ainda gravam um espaco em cada vao); o vao entre palavras e
+    bem maior. Devolve os caracteres e o vao minimo de palavra, para nao reinserir espacos.
+    """
+    visible = [ch for ch in chars if ch.c != " "]
+    if len(visible) < 4:
+        return chars, 0.0
+    size = statistics.median(ch.size for ch in visible)
+    gaps = [visible[k + 1].x0 - visible[k].x1 for k in range(len(visible) - 1)]
+    narrow = sorted(gaps)[len(gaps) // 4]
+    if narrow < 0.12 * size:  # texto normal: letras coladas
+        return chars, 0.0
+    word_gap = max(1.8 * narrow, narrow + 0.25 * size)
+    letters = [g for g in gaps if g < word_gap]
+    if len(letters) < 3 or len(letters) < 0.6 * len(gaps) or max(letters) - min(letters) > 0.4 * max(narrow, 0.5):
+        return chars, 0.0  # vaos irregulares: formula, tabela ou texto comum
+    out: list[Char] = [visible[0]]
+    for k in range(1, len(visible)):
+        prev, ch = visible[k - 1], visible[k]
+        if gaps[k - 1] >= word_gap:
+            out.append(Char(" ", prev.x1, prev.y0, ch.x0, prev.y1, prev.x1, prev.oy, prev.size, prev.font,
+                            prev.bold and ch.bold, False, False))
+        out.append(ch)
+    return out, word_gap
+
+
 def build_lines(raw_lines: list[list[Char]], pno: int, graphics: Graphics, mono: set[str]) -> list[Line]:
     lines: list[Line] = []
     for chars in raw_lines:
+        chars, word_gap = _collapse_tracking(chars)
         for ch in chars:
             if ch.font in mono:
                 ch.mono = True
@@ -263,7 +305,7 @@ def build_lines(raw_lines: list[list[Char]], pno: int, graphics: Graphics, mono:
         soft_end = chars[-1].c == "\u00ad"
         chars = [ch for ch in chars if ch.c != "\u00ad"]
         for part in _split_at_gaps(chars):
-            part = _insert_missing_spaces(part)
+            part = _insert_missing_spaces(part, word_gap)
             while part and part[0].c == " ":
                 part.pop(0)
             while part and part[-1].c == " ":

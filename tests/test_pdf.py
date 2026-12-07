@@ -184,3 +184,51 @@ def test_links_viram_markdown_sem_duplicar_enderecos_visiveis():
     assert "Dúvidas: suporte@example.com ou leia os [termos de uso](https://example.com/termos)." in text
     assert "Atalho interno: ir para o fim." in text  # link interno do documento fica so o texto
     assert "| ERP | [Manual do ERP](https://example.com/erp) |" in text
+
+
+class TestRelatorioDiagramado:
+    """Relatorio com tema escuro gerado pelo WeasyPrint: cards, letras espacadas, grafico de barras."""
+
+    def test_letras_espacadas_viram_palavras(self):
+        text = md("relatorio_diagramado.pdf")
+        assert "RELATÓRIO ESTRATÉGICO · USO INTERNO" in text
+        assert "CONCLUSÃO CENTRAL" in text and "DECOMPOSIÇÃO DAS DIMENSÕES" in text
+
+    def test_numero_de_secao_vira_titulo_e_destaque_vira_paragrafo(self):
+        text = md("relatorio_diagramado.pdf")
+        assert "## 01 Diagnóstico em uma página" in text and "## 02 Nota detalhada por dimensão" in text
+        assert "[^01]" not in text
+        assert "\nA operação não tem um problema de demanda." in text  # texto grande de destaque, nao titulo
+
+    def test_cards_de_indicadores_com_legendas(self):
+        text = md("relatorio_diagramado.pdf")
+        assert "- **8.2** — Nota geral do projeto\n- **12** — Anos de operação" in text
+        assert "- **R$ 1,2 mi** — Faturamento mensal estimado" in text
+        assert "- **2,3 dias** — Prazo médio de entrega (Capitais do Sudeste.)" in text
+
+    def test_travessoes_desenhados_viram_lista(self):
+        text = md("relatorio_diagramado.pdf")
+        assert "- **O gargalo é o faturamento.** Pedidos aprovados esperam" in text
+        assert text.count("\n- **") >= 10
+
+    def test_travessao_que_continua_a_frase_nao_vira_item(self):
+        assert "pelo time de suporte — analista de operações há oito anos" in md("relatorio_diagramado.pdf")
+
+    def test_grafico_de_barras_vira_lista_rotulo_valor(self):
+        text = md("relatorio_diagramado.pdf")
+        assert ("- Estabilidade da integração: 9.2\n"
+                "- Qualidade do cadastro de produtos e das fichas técnicas: 5.5\n"
+                "- Velocidade de faturamento: 4.0\n") in text
+
+    def test_tabela_sobre_fundo_escuro_sem_palavras_cortadas(self):
+        rows = table_rows(md("relatorio_diagramado.pdf"), "Comissão")
+        assert rows[0] == ["Canal", "Comissão", "Frete médio", "Prazo de repasse"]
+        assert rows[3] == ["Marketplace A", "16% + R$ 5,00 por pedido", "R$ 22,00", "30 dias"]
+        assert len(rows) == 6
+
+
+def test_formulario_em_caixas_vira_texto_corrido():
+    text = md("formulario.pdf")
+    assert "## ATIVIDADE 1 IDENTIFICANDO MOMENTOS DE CALMA" in text
+    assert "**Quais atividades trouxeram tranquilidade nos últimos meses?**\n\nCaminhar no parque" in text
+    assert "Registro" not in text and "|" not in text

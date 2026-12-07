@@ -228,6 +228,89 @@ def build_rows(ordered: list[Line | Table], body_size: float) -> list[Row | Tabl
     return out
 
 
+_VALUE = re.compile(r"^[+\-−]?(?:R\$\s?|US\$\s?|USD\s?)?\d[\d.,]*\s?(?:%|k|mil|pts?|/\s?10)?$", re.IGNORECASE)
+
+
+def _field_text(f: list[Line]) -> str:
+    return " ".join(s.text.strip() for s in f)
+
+
+def _is_key_value(r: Row | Table) -> bool:
+    if not isinstance(r, Row) or not r.is_fields or len(r.fields) != 2:
+        return False
+    label, value = _field_text(r.fields[0]), _field_text(r.fields[1])
+    return bool(_VALUE.match(value)) and len(re.findall(r"[^\W\d_]", label)) >= 3
+
+
+def _label_line(cand: Row | Table, kv: Row) -> bool:
+    """Linha solta que e a outra metade de um rotulo quebrado em duas linhas."""
+    if not isinstance(cand, Row) or cand.is_fields or cand.is_mono or _is_key_value(cand):
+        return False
+    label = kv.fields[0]
+    return abs(cand.x0 - label[0].x0) <= 3 and abs(cand.size - kv.size) < 0.6 \
+        and cand.x1 < kv.fields[1][0].x0 - 10 and min(abs(kv.y0 - cand.y1), abs(cand.y0 - kv.y1)) <= 0.8 * kv.size
+
+
+def split_side_labels(rows: list[Row | Table]) -> list[Row | Table]:
+    """Rotulo de coluna lateral grudado num item ("VISIVEL | — Atualizar capa") vira rotulo + item."""
+    out: list[Row | Table] = []
+    for r in rows:
+        if isinstance(r, Row) and r.is_fields and len(r.fields) == 2:
+            label, body = _field_text(r.fields[0]), _field_text(r.fields[1])
+            if len(label) <= 40 and label == label.upper() and re.search(r"[^\W\d_]{3}", label) \
+                    and re.match(r"^[–—-] \S", body):
+                out.append(Row([r.fields[0]], r.page))
+                segs = r.fields[1]
+                if len(segs) > 1 and segs[0].text.strip() in BULLET_GLYPHS:
+                    out.append(Row([segs[1:]], r.page, marker="-", marker_x0=segs[0].x0))
+                else:
+                    out.append(Row([segs], r.page))
+                continue
+        out.append(r)
+    return out
+
+
+def key_value_lists(rows: list[Row | Table]) -> list[Row | Table]:
+    """Graficos de barras e quadros "rotulo .... valor" (3+ seguidos) viram lista "- rotulo: valor".
+
+    Rotulos quebrados em duas linhas sao unidos (o valor fica alinhado a uma delas).
+    """
+    out: list[Row | Table] = []
+    for r in rows:
+        if isinstance(r, Row) and not r.is_fields and _VALUE.match(r.text.strip()) and out:
+            # valor centralizado ao lado de um rotulo de 1-2 linhas
+            labels: list[Row] = []
+            for cand in reversed(out[-2:]):
+                if isinstance(cand, Row) and not cand.is_fields and not _is_key_value(cand) \
+                        and not _VALUE.match(cand.text.strip()) and cand.x1 < r.x0 - 10 \
+                        and (not labels or abs(cand.x0 - labels[0].x0) <= 3) \
+                        and cand.y0 - 0.8 * r.size <= (r.y0 + r.y1) / 2 <= cand.y1 + 1.2 * r.size + (
+                            labels[0].y1 - cand.y1 if labels else 0):
+                    labels.insert(0, cand)
+                else:
+                    break
+            if labels and re.search(r"[^\W\d_]{3}", " ".join(x.text for x in labels)):
+                del out[-len(labels):]
+                r = Row([[s for x in labels for s in x.segments], r.segments], r.page)
+        if _is_key_value(r) and out and _label_line(out[-1], r):
+            prev = out.pop()
+            r = Row([prev.segments + r.fields[0], r.fields[1]], r.page)
+        elif isinstance(r, Row) and out and _is_key_value(out[-1]) and _label_line(r, out[-1]):
+            kv = out.pop()
+            r = Row([kv.fields[0] + r.segments, kv.fields[1]], kv.page)
+        out.append(r)
+    i = 0
+    while i < len(out):
+        j = i
+        while j < len(out) and _is_key_value(out[j]):
+            j += 1
+        if j - i >= 3:
+            for r in out[i:j]:
+                r.sep, r.marker, r.marker_x0 = ": ", "-", r.x0
+        i = max(j, i + 1)
+    return out
+
+
 def aligned_field_tables(rows: list[Row | Table]) -> list[Row | Table]:
     """Sequencias de linhas com campos alinhados em colunas viram tabela Markdown."""
     out: list[Row | Table] = []

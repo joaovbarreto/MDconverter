@@ -12,10 +12,11 @@ from ..result import Conversion, ConversionError
 from .blocks import (HYPHEN_JOIN, Assembler, body_size_of, column_rights, doc_stats, merge_pages,
                      normalize_numbered_headings)
 from .extract import add_font_votes, assign_vector_bullets, build_lines, extract_raw, mono_fonts, page_graphics
-from .layout import aligned_field_tables, build_rows, find_furniture, reading_order
+from .layout import (aligned_field_tables, build_rows, find_furniture, key_value_lists, reading_order,
+                     split_side_labels)
 from .model import Block, Line, Table
 from .render import SUP_CLOSE, SUP_OPEN, render_blocks
-from .tables import build_tables, table_candidates
+from .tables import build_cards, build_tables, table_candidates
 
 if hasattr(pymupdf, "no_recommend_layout"):
     pymupdf.no_recommend_layout()
@@ -88,7 +89,10 @@ def convert_pdf(path: Path) -> Conversion:
     for pno, (raw, graphics, cands) in enumerate(raw_pages):
         lines = build_lines(raw, pno, graphics, mono)
         assign_vector_bullets(lines, graphics.bullets)
-        tables, used = build_tables(cands, lines, pno)
+        tables, used = build_tables(cands, lines, pno, graphics.hrules)
+        cards, used_cards = build_cards(graphics.boxes, [ln for ln in lines if id(ln) not in used], pno)
+        tables += cards
+        used |= used_cards
         pages_lines.append([ln for ln in lines if id(ln) not in used])
         pages_tables.append(tables)
     del raw_pages
@@ -107,7 +111,7 @@ def convert_pdf(path: Path) -> Conversion:
     pages_rows = []
     for lines, tables in zip(pages_lines, pages_tables):
         rows = build_rows(reading_order(lines, tables), body)
-        pages_rows.append(aligned_field_tables(rows))
+        pages_rows.append(aligned_field_tables(key_value_lists(split_side_labels(rows))))
     stats = doc_stats(pages_rows, body)
     assembler = Assembler(stats)
     pages_blocks: list[list[Block]] = []

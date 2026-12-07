@@ -104,6 +104,7 @@ class Row:
     marker: str | None = None
     marker_x0: float | None = None
     badge: str | None = None
+    sep: str = " | "  # separador entre campos (": " em listas rotulo-valor)
 
     def __post_init__(self) -> None:
         self.refresh()
@@ -130,11 +131,11 @@ class Row:
 
     @property
     def is_fields(self) -> bool:
-        return len(self.fields) > 1
+        return len(self.fields) > 1 and self.sep == " | "
 
     @property
     def text(self) -> str:
-        return " | ".join(" ".join(s.text.strip() for s in f) for f in self.fields)
+        return self.sep.join(" ".join(s.text.strip() for s in f) for f in self.fields)
 
     @property
     def is_mono(self) -> bool:
@@ -149,7 +150,7 @@ class Row:
         out: list[Run] = []
         for fi, f in enumerate(self.fields):
             if fi:
-                out.append(Run(" | "))
+                out.append(Run(self.sep))
             for si, seg in enumerate(f):
                 if si:
                     out.append(Run(" "))
@@ -166,6 +167,7 @@ class Table:
     y1: float
     page: int
     ncols: int = 0
+    kind: str = "table"  # "cards": fileira de indicadores, vira lista "- **valor** — legenda"
 
     def __post_init__(self) -> None:
         self.ncols = max((len(r) for r in self.rows), default=0)

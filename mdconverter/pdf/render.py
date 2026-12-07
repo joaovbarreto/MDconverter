@@ -198,6 +198,9 @@ def render_blocks(blocks: list[Block], footnotes: set[str] | None = None) -> lis
                 out.append(inline_code(lines[0].strip()))
             else:
                 out.append(code_block(b.code_lines))
+        elif b.kind == "table" and b.table is not None and b.table.kind == "cards":
+            out.append("\n".join(f"- **{value}** — {label}" if label else f"- **{value}**"
+                                  for value, label in b.table.rows))
         elif b.kind == "table" and b.table is not None:
             out.append(render_table(b.table.rows))
         elif b.kind == "note":
