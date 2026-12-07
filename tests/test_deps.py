@@ -85,3 +85,9 @@ def test_falha_do_pip_explicada(tmp_path):
     assert outcome["result"] is False and outcome["launched"] == []
     (message,) = outcome["shown"]
     assert "proxy recusou a conexao" in message and "install.bat" in message
+
+
+def test_dependencia_so_do_windows():
+    req = 'pystray>=0.19; sys_platform == "win32"\n'
+    expected = [] if sys.platform != "win32" else ["pystray>=0.19"]
+    assert deps.missing_requirements(req, {}) == expected

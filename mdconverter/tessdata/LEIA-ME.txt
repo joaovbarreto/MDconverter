@@ -1,0 +1,2 @@
+por.traineddata: modelo de português do Tesseract (tessdata_best), usado pelo OCR do ALLtoMD.
+Fonte: https://github.com/tesseract-ocr/tessdata_best — licença Apache-2.0.

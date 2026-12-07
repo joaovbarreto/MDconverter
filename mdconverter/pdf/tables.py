@@ -122,11 +122,60 @@ def _merge(cands: list[_Cand], lines: list[Line]) -> list[_Cand]:
     return out
 
 
-def _extend(cand: _Cand, lines: list[Line]) -> None:
+def _rule_ys(cand: _Cand, hrules: list[tuple[float, float, float]]) -> list[float]:
+    """Alturas das linhas horizontais que atravessam a tabela (divisorias de registro)."""
+    groups: list[list[tuple[float, float, float]]] = []
+    for rule in sorted(hrules, key=lambda r: r[2]):
+        if groups and rule[2] - groups[-1][-1][2] <= 1.5:
+            groups[-1].append(rule)
+        else:
+            groups.append([rule])
+    width = cand.x1 - cand.x0
+    out = []
+    for g in groups:
+        cover = sum(max(0.0, min(x1, cand.x1) - max(x0, cand.x0)) for x0, x1, _ in g)
+        if width > 0 and cover >= 0.7 * width:
+            out.append(statistics.mean(r[2] for r in g))
+    return out
+
+
+def _band_fits_columns(band: list[Line], xs: list[float]) -> bool:
+    """Registro com celulas de varias linhas: cada linha cabe numa coluna, e ha 2+ colunas."""
+    used = set()
+    for ln in band:
+        col = next((k for k in range(len(xs) - 1) if xs[k] - 3 <= ln.x0 < xs[k + 1]), None)
+        if col is None or ln.x1 > xs[col + 1] + 3:
+            return False
+        used.add(col)
+    return len(used) >= 2
+
+
+def _extend(cand: _Cand, lines: list[Line], hrules: list[tuple[float, float, float]] | None = None) -> None:
     """Inclui linhas brancas vizinhas (sem retangulo) alinhadas as colunas da tabela."""
     if cand.ncols < 2:
         return
     height = cand.row_height()
+    rules = _rule_ys(cand, hrules or [])
+    # Divisorias horizontais abaixo da tabela delimitam registros com celulas de varias linhas.
+    while rules:
+        nxt = next((y for y in rules if y > cand.y1 + 2), None)
+        if nxt is None or nxt - cand.y1 > 8 * height:
+            break
+        band = _free_lines(lines, cand, cand.y1 - 1, nxt + 1)
+        if not band or not _band_fits_columns(band, cand.xs):
+            break
+        cand.rows.append(_Row(cand.y1, nxt))
+    if rules and rules[-1] <= cand.y1 + 2:
+        # ultimo registro (depois da ultima divisoria): linhas seguidas, com celulas de varias linhas
+        band: list[Line] = []
+        for row in _visual_rows(_free_lines(lines, cand, cand.y1 - 1, cand.y1 + 8 * height)):
+            top = min(x.y0 for x in row)
+            last = max(x.y1 for x in band) if band else cand.y1
+            if top - last > 1.2 * height or not _band_fits_columns(band + row, cand.xs):
+                break
+            band += row
+        if band and len(_visual_rows(band)) <= 4:
+            cand.rows.append(_Row(cand.y1, max(x.y1 for x in band) + 1))
     for direction in (1, -1):
         while True:
             if direction == 1:
@@ -278,11 +327,12 @@ def _clean(grid: list[list[str]]) -> list[list[str]]:
     return grid
 
 
-def build_tables(cands: list[_Cand], lines: list[Line], pno: int) -> tuple[list[Table], set[int]]:
+def build_tables(cands: list[_Cand], lines: list[Line], pno: int,
+                 hrules: list[tuple[float, float, float]] | None = None) -> tuple[list[Table], set[int]]:
     tables: list[Table] = []
     used: set[int] = set()
     for cand in _merge(cands, lines):
-        _extend(cand, lines)
+        _extend(cand, lines, hrules)
         grid, consumed = _fill(cand, lines)
         grid = _clean(grid)
         if len(grid) < 2 or len(grid[0]) < 2:
@@ -294,9 +344,78 @@ def build_tables(cands: list[_Cand], lines: list[Line], pno: int) -> tuple[list[
         # o texto volta ao fluxo normal, onde colunas alinhadas viram tabela.
         if len(grid[0]) >= 4 and filled < 0.35 * len(grid) * len(grid[0]):
             continue
+        # Caixas de texto corrido (formularios, quadros de destaque) nao sao tabela: celulas longas.
+        cells = [c for r in grid for c in r if c]
+        if len(grid[0]) <= 3 and cells and sum(map(len, cells)) / len(cells) > 250:
+            continue
         code_chars = sum(c.count("`") for r in grid for c in r)
         if len(grid[0]) <= 2 and code_chars and code_chars >= filled:
             continue
         tables.append(Table(grid, cand.x0, cand.y0, cand.x1, cand.y1, pno))
         used |= consumed
+    return tables, used
+
+
+def _card_rows(boxes: list[pymupdf.Rect]) -> list[list[pymupdf.Rect]]:
+    """Fileiras de 2+ caixas lado a lado, com o mesmo topo (cards de indicadores)."""
+    uniq: list[pymupdf.Rect] = []
+    for b in sorted(boxes, key=lambda r: (round(r.y0), r.x0)):
+        if not any(abs(b.x0 - u.x0) < 2 and abs(b.y0 - u.y0) < 2 and abs(b.x1 - u.x1) < 2 for u in uniq):
+            uniq.append(b)
+    rows: list[list[pymupdf.Rect]] = []
+    for b in uniq:
+        row = next((r for r in rows if abs(r[0].y0 - b.y0) <= 3), None)
+        if row is None:
+            rows.append([b])
+        else:
+            row.append(b)
+    out = []
+    for row in rows:
+        row.sort(key=lambda r: r.x0)
+        if len(row) >= 2 and all(row[k + 1].x0 >= row[k].x1 - 1 for k in range(len(row) - 1)) \
+                and max(r.height for r in row) <= 1.6 * min(r.height for r in row):
+            out.append(row)
+    return out
+
+
+def build_cards(boxes: list[pymupdf.Rect], lines: list[Line], pno: int) -> tuple[list[Table], set[int]]:
+    """Cards de indicador (numero grande + legenda pequena) viram itens "valor — legenda".
+
+    Legendas logo abaixo do card (fonte, observacao) entram entre parenteses.
+    """
+    tables: list[Table] = []
+    used: set[int] = set()
+    for row in _card_rows(boxes):
+        items: list[list[str]] = []
+        taken: set[int] = set()
+        bottom = max(r.y1 for r in row)
+        for r in row:
+            inside = sorted((ln for ln in lines if id(ln) not in used and r.x0 - 2 <= (ln.x0 + ln.x1) / 2 <= r.x1 + 2
+                             and r.y0 - 2 <= (ln.y0 + ln.y1) / 2 <= r.y1 + 2), key=lambda ln: (ln.y0, ln.x0))
+            if not inside:
+                break
+            big = max(ln.size for ln in inside)
+            head = [ln for ln in inside if ln.size >= 0.9 * big]
+            rest = [ln for ln in inside if ln.size < 0.9 * big]
+            if not rest or big < 1.4 * statistics.median(ln.size for ln in rest) or len(head) > 2:
+                break
+            small = statistics.median(ln.size for ln in rest)
+            captions: list[Line] = []
+            edge = r.y1
+            for ln in sorted(lines, key=lambda ln: ln.y0):
+                if id(ln) in used or ln in inside or not r.x0 - 2 <= (ln.x0 + ln.x1) / 2 <= r.x1 + 2:
+                    continue
+                if edge - 1 <= ln.y0 <= edge + 2.2 * small and ln.size <= 1.25 * small and len(captions) < 3:
+                    captions.append(ln)
+                    edge = ln.y1
+            value = " ".join(ln.text.strip() for ln in head)
+            label = " ".join(ln.text.strip() for ln in rest)
+            if captions:
+                label += " (" + " ".join(ln.text.strip() for ln in captions) + ")"
+            items.append([value, label])
+            taken |= {id(ln) for ln in inside + captions}
+            bottom = max(bottom, edge)
+        else:
+            used |= taken
+            tables.append(Table(items, row[0].x0, row[0].y0, row[-1].x1, bottom, pno, kind="cards"))
     return tables, used

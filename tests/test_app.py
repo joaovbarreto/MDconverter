@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -16,58 +18,88 @@ def no_trash(monkeypatch):
     """Nos testes, 'mandar para a Lixeira' apaga o arquivo e registra o nome."""
     sent: list[str] = []
 
-    def fake(paths: list[Path]) -> list[str]:
-        for p in paths:
-            sent.append(p.name)
-            p.unlink()
-        return [p.name for p in paths]
+    def fake(path: Path) -> bool:
+        sent.append(path.name)
+        path.unlink()
+        return True
 
-    monkeypatch.setattr(app, "_discard", fake)
+    monkeypatch.setattr(app, "to_trash", fake)
     return sent
+
+
+def _age(path: Path, seconds: float = 3600) -> None:
+    """Simula um .md gerado numa conversao anterior (mais velho que STALE_AFTER)."""
+    old = time.time() - seconds
+    os.utime(path, (old, old))
 
 
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
     for name in ("ticket_1743504.pdf", "manual.docx", "produtos_excel_br.csv", "protegido.pdf"):
         shutil.copy(FIXTURES / name, tmp_path / name)
-    (tmp_path / "foto.png").write_bytes(b"x")
+    (tmp_path / "fotos.zip").write_bytes(b"PK")
     (tmp_path / "~$manual.docx").write_bytes(b"lock")
     (tmp_path / "run.bat").write_text("@echo off\n", encoding="utf-8")  # sobra da versao 1
     (tmp_path / "minhas_notas.md").write_text("# minhas notas\n", encoding="utf-8")
     (tmp_path / "antigo.md").write_text(f"{MARKER} 1.0 · origem: antigo.pdf -->\n# velho\n", encoding="utf-8")
+    _age(tmp_path / "antigo.md")
+    _age(tmp_path / "minhas_notas.md")
     return tmp_path
 
 
-def test_converte_raiz_e_deixa_md_ao_lado(folder: Path, no_trash):
+def test_converte_deixa_md_na_raiz_e_original_vai_para_a_lixeira(folder: Path, no_trash):
     report = run_folder(folder)
     assert sorted(r.source.name for r in report.converted) == [
         "manual.docx", "produtos_excel_br.csv", "ticket_1743504.pdf"]
     for name in ("manual.md", "produtos_excel_br.md", "ticket_1743504.md"):
-        text = (folder / name).read_text(encoding="utf-8")
-        assert text.startswith(MARKER)
-    assert (folder / "ticket_1743504.pdf").exists()  # o original continua na raiz
+        assert (folder / name).read_text(encoding="utf-8").startswith(MARKER)
+    assert sorted(report.trashed) == ["manual.docx", "produtos_excel_br.csv", "ticket_1743504.pdf"]
+    assert not (folder / "manual.docx").exists()
+    assert (folder / "protegido.pdf").exists()  # o que falhou fica na pasta para o usuario ver
+
+
+def test_manter_originais(folder: Path, no_trash):
+    report = run_folder(folder, keep_originals=True)
+    assert report.trashed == [] and (folder / "manual.docx").exists()
+
+
+def test_md_antigo_vai_para_a_lixeira_mas_nunca_o_do_usuario(folder: Path, no_trash):
+    report = run_folder(folder)
+    assert report.removed == ["antigo.md"] and "antigo.md" in no_trash
+    assert (folder / "minhas_notas.md").exists()
+
+
+def test_cada_conversao_limpa_os_md_da_anterior(folder: Path, no_trash):
+    run_folder(folder)
+    _age(folder / "manual.md")
+    shutil.copy(FIXTURES / "planilha.xlsx", folder / "planilha.xlsx")
+    report = run_folder(folder)
+    assert [r.source.name for r in report.converted] == ["planilha.xlsx"]
+    assert "manual.md" in report.removed and not (folder / "manual.md").exists()
+    assert (folder / "planilha.md").exists()
+
+
+def test_conversoes_seguidas_nao_apagam_o_resultado_recente(folder: Path, no_trash):
+    run_folder(folder)
+    shutil.copy(FIXTURES / "planilha.xlsx", folder / "planilha.xlsx")
+    report = run_folder(folder)  # segundos depois: manual.md ainda e recente
+    assert "manual.md" not in report.removed and (folder / "manual.md").exists()
+
+
+def test_md_do_usuario_com_mesmo_nome_nao_e_sobrescrito(tmp_path: Path, no_trash):
+    shutil.copy(FIXTURES / "manual.docx", tmp_path / "manual.docx")
+    (tmp_path / "manual.md").write_text("minhas anotações", encoding="utf-8")
+    report = run_folder(tmp_path)
+    assert report.converted[0].output.name == "manual (ALLtoMD).md"
+    assert (tmp_path / "manual.md").read_text(encoding="utf-8") == "minhas anotações"
 
 
 def test_erro_claro_e_ignorados(folder: Path, no_trash):
     report = run_folder(folder)
     assert [r.source.name for r in report.failed] == ["protegido.pdf"]
     assert "senha" in report.failed[0].error
-    assert ("foto.png", "Imagem (.png): sem texto para extrair (seria preciso OCR).") in report.ignored
-    assert [name for name, _ in report.ignored] == ["foto.png"]  # sem o ~$ do Word e o run.bat da v1
-
-
-def test_limpa_md_antigo_gerado_mas_nunca_o_do_usuario(folder: Path, no_trash):
-    report = run_folder(folder)
-    assert report.removed == ["antigo.md"] and no_trash == ["antigo.md"]
-    assert (folder / "minhas_notas.md").exists()
-
-
-def test_md_some_quando_a_origem_sai(folder: Path, no_trash):
-    run_folder(folder)
-    (folder / "manual.docx").unlink()
-    report = run_folder(folder)
-    assert "manual.md" in report.removed
-    assert not (folder / "manual.md").exists()
+    assert ("fotos.zip", "Arquivo compactado (.zip): extraia o conteúdo nesta pasta.") in report.ignored
+    assert [name for name, _ in report.ignored] == ["fotos.zip"]  # sem o ~$ do Word e o run.bat da v1
 
 
 def test_segunda_execucao_nao_muda_nada(folder: Path, no_trash):
@@ -115,7 +147,8 @@ def test_resumo_da_janela(folder: Path, no_trash):
     assert title == "⚠ 3 convertidos, 1 com erro"
     texts = [t for t, _ in lines(report)]
     assert any(t.startswith("✔ ticket_1743504.pdf → ticket_1743504.md") for t in texts)
-    assert any("Removidos 1 .md antigos" in t for t in texts)
+    assert any(t.startswith(".md de conversões anteriores enviados para a Lixeira: antigo.md") for t in texts)
+    assert any(t.startswith("Originais convertidos enviados para a Lixeira:") for t in texts)
 
 
 def test_linha_de_comando_sem_janela(folder: Path, no_trash, capsys):

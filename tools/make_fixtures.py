@@ -559,19 +559,200 @@ def _text_formats() -> None:
         "Content-Transfer-Encoding: base64\n\nJVBERi0=\n--XYZ--\n", encoding="utf-8")
 
 
+# Relatorio "diagramado" (tema escuro, cards, letras espacadas, grafico de barras), gerado pelo
+# WeasyPrint como os relatorios reais que motivaram as correcoes. Conteudo ficticio.
+DIAGRAMADO = """
+<html><head><meta charset="utf-8"><style>
+@page { size: A4; margin: 18mm 16mm; background: #0b0b0b; }
+body { font-family: 'Liberation Sans', sans-serif; color: #e8e4dc; font-size: 9.5pt; line-height: 1.5; }
+.label { letter-spacing: 2.2pt; font-size: 7.5pt; color: #c9a961; text-transform: uppercase; }
+.pill { display: inline-block; border: 0.7pt solid #c9a961; border-radius: 8pt; padding: 1pt 7pt; font-size: 7.5pt;
+        color: #c9a961; margin-right: 6pt; }
+h2 { font-size: 19pt; font-weight: 400; margin: 6pt 0 6pt 0; }
+h2 .num { color: #c9a961; font-size: 13pt; margin-right: 4pt; }
+h3 { font-size: 11pt; margin: 14pt 0 6pt 0; }
+.callout { background: rgba(255,255,255,0.06); border-radius: 6pt; padding: 10pt 14pt; margin: 10pt 0; }
+.callout .big { font-size: 13pt; line-height: 1.35; margin: 6pt 0; }
+.cards { display: flex; gap: 8pt; margin: 10pt 0; }
+.card { flex: 1; background: rgba(255,255,255,0.07); border-radius: 6pt; padding: 10pt 6pt; text-align: center; }
+.card .v { font-size: 24pt; color: #c9a961; }
+.card .l { letter-spacing: 1.8pt; font-size: 6.5pt; color: #9a948a; }
+.cap { font-size: 7.5pt; color: #8a857c; text-align: center; margin-top: 4pt; }
+ul.dash { list-style: none; padding-left: 0; }
+ul.dash li { position: relative; padding-left: 14pt; margin-bottom: 5pt; }
+ul.dash li::before { content: ""; position: absolute; left: 0; top: 7pt; width: 5pt; height: 0.5pt; background: #c9a961; }
+.chart { background: rgba(255,255,255,0.05); padding: 10pt 12pt; border-radius: 6pt; }
+.bar { display: flex; align-items: center; margin: 5pt 0; }
+.bar .n { width: 150pt; font-size: 8pt; }
+.bar .t { flex: 1; height: 4pt; background: #2a2a2a; margin: 0 10pt; }
+.bar .t div { height: 4pt; background: #c9a961; }
+.bar .s { width: 24pt; text-align: right; font-size: 8pt; color: #c9a961; }
+table { border-collapse: collapse; width: 100%; font-size: 8pt; margin: 8pt 0; }
+th { background: rgba(201,169,97,0.15); color: #c9a961; text-align: left; padding: 6pt; letter-spacing: 1pt; font-size: 7pt; }
+td { padding: 6pt; border-bottom: 0.5pt solid rgba(255,255,255,0.15); vertical-align: top; }
+td.c { width: 150pt; }
+</style></head><body>
+<div class="label">Relatório estratégico · Uso interno</div>
+<h1 style="font-size:26pt;font-weight:300">Expansão do canal digital</h1>
+<p><span class="pill">01</span><span class="label">Sumário executivo</span></p>
+<h2><span class="num">01</span>Diagnóstico em uma página</h2>
+<p>O projeto apresenta crescimento consistente no canal digital, mas a operação ainda depende de processos manuais
+que limitam a escala.</p>
+<div class="callout">
+<div class="label">Conclusão central</div>
+<div class="big">A operação não tem um problema de demanda. Tem um problema de capacidade: os pedidos chegam mais
+rápido do que a equipe consegue faturar, e a correção é de processo, não de marketing.</div>
+<div style="font-size:8pt;color:#9a948a">Leitura feita a partir dos relatórios de 2025 e das entrevistas com a operação.</div>
+</div>
+<div class="cards">
+<div class="card"><div class="v">8.2</div><div class="l">Nota geral do projeto</div></div>
+<div class="card"><div class="v">12</div><div class="l">Anos de operação</div></div>
+<div class="card"><div class="v">+3.500</div><div class="l">Pedidos por dia no pico</div></div>
+<div class="card"><div class="v">R$ 1,2 mi</div><div class="l">Faturamento mensal estimado</div></div>
+</div>
+<h3>As três descobertas principais</h3>
+<ul class="dash">
+<li><b>O gargalo é o faturamento.</b> Pedidos aprovados esperam em média 6 horas para serem faturados, porque a
+conferência de estoque ainda é feita em planilha.</li>
+<li><b>A integração com o marketplace é estável.</b> Não houve indisponibilidade relevante no período analisado.</li>
+<li><b>O cadastro de produtos está incompleto.</b> Um terço dos itens não tem peso e dimensões, o que bloqueia o frete.</li>
+</ul>
+<p>Os números foram revisados por Maria Souza, responsável pela área de integrações e pelo time de suporte<br>— analista de operações há oito anos, com o time financeiro.</p>
+<div style="break-before: page"></div>
+<p><span class="pill">02</span><span class="label">Avaliação geral</span></p>
+<h2><span class="num">02</span>Nota detalhada por dimensão</h2>
+<div class="chart">
+<div class="label">Decomposição das dimensões</div>
+<div class="bar"><div class="n">Estabilidade da integração</div><div class="t"><div style="width:92%"></div></div><div class="s">9.2</div></div>
+<div class="bar"><div class="n">Qualidade do cadastro de produtos e das fichas técnicas</div><div class="t"><div style="width:55%"></div></div><div class="s">5.5</div></div>
+<div class="bar"><div class="n">Velocidade de faturamento</div><div class="t"><div style="width:40%"></div></div><div class="s">4.0</div></div>
+<div class="bar"><div class="n">Atendimento ao cliente e tratamento de devoluções</div><div class="t"><div style="width:78%"></div></div><div class="s">7.8</div></div>
+</div>
+<h3>Indicadores do mercado</h3>
+<div class="cards">
+<div><div class="card"><div class="v">41%</div><div class="l">Pedidos vindos de marketplace</div></div><div class="cap">Média do setor em 2025.</div></div>
+<div><div class="card"><div class="v">2,3 dias</div><div class="l">Prazo médio de entrega</div></div><div class="cap">Capitais do Sudeste.</div></div>
+<div><div class="card"><div class="v">7%</div><div class="l">Taxa de devolução</div></div><div class="cap">Moda e calçados ficam acima.</div></div>
+</div>
+<h3>Custos por canal</h3>
+<table>
+<tr><th>Canal</th><th>Comissão</th><th>Frete médio</th><th>Prazo de repasse</th></tr>
+<tr><td class="c">Loja própria</td><td>0%</td><td>R$ 18,00</td><td>2 dias</td></tr>
+<tr><td class="c">Marketplace A</td><td>16% + R$ 5,00 por pedido</td><td>R$ 22,00</td><td>30 dias</td></tr>
+<tr><td class="c">Marketplace B (moda e acessórios)</td><td>19%</td><td>R$ 21,50</td><td>15 dias</td></tr>
+<tr><td class="c">Atacado</td><td>0%</td><td>Por conta do cliente</td><td>28 dias</td></tr>
+</table>
+</body></html>
+"""
+
+
+# Folha de atividade (estilo Canva): moldura, cabecalho em duas colunas, perguntas em caixas e respostas digitadas.
+FORMULARIO = """
+<html><head><meta charset="utf-8"><style>
+@page { size: A4; margin: 12mm; }
+body { font-family: 'Liberation Sans', sans-serif; font-size: 10pt; color: #333; }
+.frame { border: 2pt solid #7a5cc0; border-radius: 10pt; padding: 14pt; min-height: 250mm; }
+.head { display: flex; gap: 16pt; margin-bottom: 12pt; }
+.head .a { width: 45%; font-size: 16pt; font-weight: bold; color: #7a5cc0; border: 1.5pt solid #7a5cc0; padding: 8pt; }
+.head .b { width: 55%; font-size: 9pt; border: 1.5pt solid #7a5cc0; padding: 8pt; }
+.box { border: 1.5pt solid #7a5cc0; padding: 6pt 10pt; }
+.q { border: 1pt solid #cbbde8; border-radius: 6pt; padding: 8pt 10pt; margin: 10pt 0; }
+.q .p { font-weight: bold; margin-bottom: 4pt; }
+</style></head><body><div class="frame">
+<div class="head"><div class="a">ATIVIDADE 1<br>IDENTIFICANDO MOMENTOS DE CALMA</div>
+<div class="b"><b>INTRODUÇÃO</b> Pense nos últimos meses e responda às perguntas abaixo com calma e sinceridade.</div></div>
+<div class="box"><div class="q"><div class="p">Quais atividades trouxeram tranquilidade nos últimos meses?</div>
+Caminhar no parque perto de casa no fim da tarde, cozinhar receitas novas no domingo e conversar com amigos sem
+pressa. Nessas horas o tempo passa diferente e a cabeça desacelera, mesmo quando a semana foi pesada no trabalho.
+Também ajudou organizar a mesa de trabalho e desligar as notificações depois das 20h.</div>
+<div class="q"><div class="p">Quando foi a última vez que você se sentiu realmente descansado?</div>
+Nas férias de julho, quando passei uma semana na casa de família no interior, sem computador e sem compromissos.
+Dormi cedo todos os dias, li dois livros e voltei com a sensação de que tinha recuperado energia de verdade.</div>
+<div class="q"><div class="p">O que você gostaria de fazer mais vezes?</div>
+Ler antes de dormir em vez de ficar no celular, e reservar uma manhã por semana para um hobby manual.</div>
+</div></div></body></html>
+"""
+
+
+def _realistic_scans() -> None:
+    """Escaneamento realista (200 dpi, torto 0,8°, sujeira, JPEG) e foto deitada do mesmo documento."""
+    import io
+    import random
+
+    import pymupdf
+    from PIL import Image, ImageFilter
+
+    src = pymupdf.open(OUT / "requisito_476073.pdf")
+    pix = src[0].get_pixmap(dpi=200, colorspace=pymupdf.csGRAY)
+    img = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+    img = img.rotate(0.8, expand=False, fillcolor=255, resample=Image.BICUBIC)
+    rnd = random.Random(1)
+    px = img.load()
+    for _ in range(40000):
+        px[rnd.randrange(img.width), rnd.randrange(img.height)] = rnd.choice((0, 120, 200))
+    img = img.filter(ImageFilter.GaussianBlur(0.6))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=55)
+    doc = pymupdf.open()
+    page = doc.new_page(width=src[0].rect.width, height=src[0].rect.height)
+    page.insert_image(page.rect, stream=buf.getvalue())
+    doc.save(OUT / "escaneado_200dpi.pdf", garbage=4, deflate=True)
+    img.crop((0, 0, img.width, img.height // 2)).rotate(90, expand=True).save(OUT / "foto_documento.jpg", quality=70)
+
+
+def _legacy_and_email() -> None:
+    """Formatos antigos (gerados pelo LibreOffice a partir dos modernos) e e-mail com anexos."""
+    import shutil
+    import subprocess
+    import tempfile
+    from email.message import EmailMessage
+
+    soffice = shutil.which("soffice")
+    if soffice:
+        with tempfile.TemporaryDirectory() as tmp:
+            for src, fmt in (("manual.docx", "doc"), ("manual.docx", "odt"), ("apresentacao.pptx", "ppt"),
+                             ("planilha.xlsx", "xls")):
+                subprocess.run([soffice, "--headless", "--convert-to", fmt, "--outdir", tmp, str(OUT / src)],
+                               check=True, capture_output=True)
+                name = Path(src).stem + "." + fmt
+                shutil.copy(Path(tmp) / name, OUT / name)
+    m = EmailMessage()
+    m["Subject"] = "Requisitos do faturamento"
+    m["From"] = "Maria <maria@example.com>"
+    m["To"] = "joao@example.com"
+    m["Date"] = "Mon, 01 Dec 2025 10:00:00 -0300"
+    m.set_content("Segue o requisito em PDF e a planilha de parâmetros.\n\nAbraço,\nMaria")
+    m.add_attachment((OUT / "requisito_476073.pdf").read_bytes(), maintype="application", subtype="pdf",
+                     filename="requisito 476073.pdf")
+    m.add_attachment((OUT / "planilha.xlsx").read_bytes(), maintype="application",
+                     subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename="parametros.xlsx")
+    m.add_attachment(b"\x89PNG\r\n\x1a\n", maintype="image", subtype="png", filename="logo.png")
+    (OUT / "com_anexos.eml").write_bytes(bytes(m))
+
+
+def _weasy_pdfs() -> None:
+    from weasyprint import HTML
+
+    HTML(string=DIAGRAMADO).write_pdf(OUT / "relatorio_diagramado.pdf")
+    HTML(string=FORMULARIO).write_pdf(OUT / "formulario.pdf")
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
         _restricted_mono_font(tmp)
         _print_pdfs(tmp)
+    _weasy_pdfs()
     _scanned_pdf()
+    _realistic_scans()
     _protected_pdf()
     _docx()
     _pptx()
     _xlsx()
     _csvs()
     _text_formats()
+    _legacy_and_email()
     for path in sorted(OUT.iterdir()):
         print(f"{path.stat().st_size:>8}  {path.name}")
 

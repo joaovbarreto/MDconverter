@@ -1,13 +1,13 @@
 ## Como usar
 
 1. Baixe o **ALLtoMD.exe** abaixo e coloque numa pasta (por exemplo `Documentos\ALLtoMD`).
-2. Jogue nessa pasta os arquivos que quer converter: PDF, Word, Excel, PowerPoint, CSV, HTML, TXT, RTF ou e-mail (.eml).
-3. Dê dois cliques no **ALLtoMD.exe**. Ele trabalha em segundo plano e, no fim, mostra uma janelinha com o resultado (Enter ou Esc fecha).
+2. Dê dois cliques no **ALLtoMD.exe**. Ele converte o que estiver na pasta e fica na **bandeja** (perto do relógio), vigiando a pasta.
+3. Coloque arquivos na pasta. Cada um é convertido sozinho, e uma janelinha mostra o resultado (Enter ou Esc fecha).
 
-Cada arquivo ganha um `.md` com o mesmo nome, na mesma pasta. Os `.md` gerados antes são refeitos a cada execução, e os que ficaram sem o arquivo de origem vão para a Lixeira. Os seus próprios `.md` nunca são tocados.
+Aceita PDF (inclusive escaneado, por OCR), imagens, Word, Excel, PowerPoint, CSV, HTML, TXT, RTF, e-mail (.eml, com os anexos) e os formatos antigos do Office (.doc, .xls, .ppt).
 
-Também dá para arrastar arquivos ou pastas em cima do ícone do ALLtoMD.exe.
+Cada arquivo ganha um `.md` com o mesmo nome, na mesma pasta. O original convertido vai para a Lixeira, e os `.md` de conversões anteriores também (os seus próprios `.md` nunca são tocados). Pelo ícone da bandeja dá para ligar "Iniciar com o Windows", desligar o envio dos originais para a Lixeira e usar **Enviar para → ALLtoMD** no botão direito de qualquer arquivo.
 
-Não precisa instalar nada nem ter Python. Na primeira execução, o Windows pode mostrar "O Windows protegeu o computador" porque o executável não tem assinatura digital: clique em **Mais informações → Executar assim mesmo**. O SHA-256 do arquivo está em `ALLtoMD.exe.sha256.txt`, para quem quiser conferir.
+Não precisa instalar nada nem ter Python. Na primeira vez, o Windows pode avisar "O Windows protegeu o computador" porque o executável não tem assinatura digital. Para liberar de vez: botão direito no `ALLtoMD.exe` → **Propriedades** → marque **Desbloquear** → OK. O SHA-256 do arquivo está em `ALLtoMD.exe.sha256.txt`.
 
 O que mudou e como funciona: veja o [README](https://github.com/joaovbarreto/MDconverter#readme).

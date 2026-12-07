@@ -124,9 +124,9 @@ def normalize_numbered_headings(blocks: list[Block]) -> None:
         b.level = min(4, top + depth)
 
 
-def _footnote_start(row: Row) -> tuple[str, list[Run]] | None:
+def _footnote_start(row: Row, body: float) -> tuple[str, list[Run]] | None:
     """Definicao de nota de rodape: linha que comeca com um numero pequeno/sobrescrito."""
-    if row.is_fields or row.is_mono:
+    if row.is_fields or row.is_mono or row.size > 1.1 * body:  # texto maior que o corpo: titulo numerado
         return None
     chars = [ch for ch in row.segments[0].chars]
     k = 0
@@ -272,7 +272,7 @@ class Assembler:
                 blocks[-1].toc = True
                 stack.clear()
                 continue
-            note = _footnote_start(row)
+            note = _footnote_start(row, self.stats.body_size)
             if note is not None:
                 number, body_runs = note
                 blocks.append(Block("footnote", row.page, runs=body_runs, marker=number, x0=row.x0,
@@ -309,11 +309,18 @@ class Assembler:
                 marker = ("-", 0, mx)
             else:
                 marker = _text_marker(row)
+                # "— analista de..." numa linha que continua a frase anterior e travessao, nao marcador.
+                text = row.segments[0].text
+                if marker is not None and text[:1] in "-–—" and text[2:3].islower() and prev is not None \
+                        and prev.kind in ("para", "item") and not _END_SENTENCE.search(prev.plain()) \
+                        and abs(row.x0 - prev.text_x0) <= 3 and self._close_pitch(prev, row):
+                    marker = None
             if marker is not None and not row.is_fields:
                 md, strip, mx = marker
-                while stack and mx < stack[-1] - 3:
+                tol = max(3.0, 0.45 * row.size)  # recuo de subnivel real e bem maior que meia letra
+                while stack and mx < stack[-1] - tol:
                     stack.pop()
-                if not stack or mx > stack[-1] + 3:
+                if not stack or mx > stack[-1] + tol:
                     stack.append(mx)
                 body_runs = _strip_marker(runs, strip) if strip else runs
                 text_x0 = row.segments[0].chars[min(strip + 1, len(row.segments[0].chars) - 1)].x0 if strip \
@@ -328,7 +335,11 @@ class Assembler:
             if prev is not None and prev.kind == "para" and self._continues_para(prev, row, page_right):
                 self._append(prev, row, runs)
                 continue
-            if stack and blocks and row.x0 <= stack[0] + 3:
+            # Paragrafo entre listas: a lista seguinte recomeca no primeiro nivel quando ele nao esta recuado
+            # ou e um rotulo em maiusculas ("FRAQUEZAS (INTERNO)") que funciona como titulo da lista.
+            label = row.text.strip()
+            if stack and (row.x0 <= stack[0] + 3 or (len(label) <= 80 and label == label.upper()
+                                                       and re.search(r"[^\W\d_]{3}", label))):
                 stack.clear()
             kind = "fields" if row.is_fields else "para"
             if _size_key(row.size) in self.stats.cover_sizes:
@@ -336,6 +347,16 @@ class Assembler:
             blocks.append(Block(kind, row.page, runs=runs, x0=row.x0, x1=row.x1, text_x0=row.x0, y0=row.y0,
                                 y1=row.y1, last_baseline=row.baseline, last_x1=row.x1, size=row.size))
             blocks[-1].bold_line = row.is_bold
+        for b in blocks:
+            if b.kind != "heading":
+                continue
+            plain = b.plain()
+            if len(plain) > 150:
+                b.kind = "para"  # bloco de destaque em letra grande, nao titulo
+            elif len(re.findall(r"[^\W\d_]", plain)) <= 2:
+                # numero de destaque (indicador "7.6", "+1.000", "R$ 22k"): negrito, nao titulo
+                b.kind = "para"
+                b.runs = [Run(r.text, r.code, True, r.sup, r.link) for r in b.runs]
         return blocks
 
     def _sql_line(self, prev: Block | None, row: Row) -> bool:
@@ -407,13 +428,19 @@ def _starts_lower(block: Block) -> bool:
     return bool(text) and (text[0].islower() or text[0] in ",;)")
 
 
-def merge_pages(pages: list[list[Block]], scanned: set[int] | None = None) -> list[Block]:
+def merge_pages(pages: list[list[Block]], scanned: set[int] | None = None,
+                ocr: set[int] | None = None) -> list[Block]:
     scanned = scanned or set()
+    ocr = ocr or set()
     out: list[Block] = []
     for pno, blocks in enumerate(pages):
         blocks = list(blocks)
         if pno + 1 in scanned:
             out.append(Block("note", pno, marker=f"<!-- página {pno + 1}: imagem digitalizada, sem texto extraível -->"))
+            out += blocks
+            continue
+        if pno + 1 in ocr:
+            out.append(Block("note", pno, marker=f"<!-- página {pno + 1}: texto lido por OCR, confira nomes e números -->"))
             out += blocks
             continue
         if out and blocks:
