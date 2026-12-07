@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from mdconverter.result import ConversionError
@@ -116,3 +118,57 @@ def test_xlsx_hyperlink(tmp_path):
     ws["B2"].hyperlink = "https://example.com/erp"
     wb.save(tmp_path / "links.xlsx")
     assert "| ERP | [Manual do ERP](https://example.com/erp) |" in convert_xlsx(tmp_path / "links.xlsx").markdown
+
+
+def test_xls_antigo_lido_direto():
+    result = convert("planilha.xls")
+    assert "| Sudeste | 120000 | 18% | 2025-12-01 |" in result.markdown
+    assert "Observação \\| importante | Observação \\| importante" in result.markdown  # celula mesclada
+    assert result.details == "2 abas"
+
+
+@pytest.mark.parametrize("name", ["manual.doc", "manual.odt"])
+def test_doc_antigo_pelo_office_ou_libreoffice(name):
+    from mdconverter.formats.legacy import _soffice
+
+    if _soffice() is None and sys.platform != "win32":
+        with pytest.raises(ConversionError, match="LibreOffice"):
+            convert(name)
+        return
+    try:
+        result = convert(name)
+    except ConversionError as exc:  # Windows sem Office nem LibreOffice (ex.: CI): explica o que fazer
+        assert "Word ou o LibreOffice" in str(exc)
+        return
+    assert "**negrito**, *itálico* e o campo `CFG_SLDEMP`." in result.markdown
+    assert "convertido pelo" in result.details
+
+
+def test_ppt_antigo():
+    from mdconverter.formats.legacy import _soffice
+
+    try:
+        result = convert("apresentacao.ppt")
+    except ConversionError as exc:
+        assert _soffice() is None and "PowerPoint ou o LibreOffice" in str(exc)
+        return
+    assert "## Slide 2: Escopo" in result.markdown and result.details.startswith("3 slides")
+
+
+def test_eml_com_anexos_convertidos():
+    result = convert("com_anexos.eml")
+    text = result.markdown
+    assert result.details == "2 anexos convertidos"
+    assert "## Anexo: requisito 476073.pdf" in text and "#### 1. CLIENTE" in text
+    assert "## Anexo: parametros.xlsx" in text and "| Sudeste | 120000 | 18% |" in text
+    assert "Anexo: logo.png" not in text  # imagem anexada (logo/assinatura) nao vira texto
+
+
+def test_formato_antigo_sem_office_nem_libreoffice_explica(monkeypatch):
+    from conftest import FIXTURES
+    from mdconverter.formats import legacy
+
+    monkeypatch.setattr(legacy, "_soffice", lambda: None)
+    monkeypatch.setattr(legacy, "_via_office", lambda *a: "New-Object : Cannot load COM type Word.Application.")
+    with pytest.raises(ConversionError, match="é preciso ter o Word ou o LibreOffice"):
+        legacy.convert_legacy(FIXTURES / "manual.doc")

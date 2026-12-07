@@ -16,6 +16,7 @@ dependencies = [
     "striprtf>=0.0.26",
     "Send2Trash>=1.8",
     "Pillow>=10",
+    "xlrd>=2.0",
     "pystray>=0.19; sys_platform == 'win32'",
 ]
 

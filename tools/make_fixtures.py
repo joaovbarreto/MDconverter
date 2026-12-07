@@ -700,6 +700,36 @@ def _realistic_scans() -> None:
     img.crop((0, 0, img.width, img.height // 2)).rotate(90, expand=True).save(OUT / "foto_documento.jpg", quality=70)
 
 
+def _legacy_and_email() -> None:
+    """Formatos antigos (gerados pelo LibreOffice a partir dos modernos) e e-mail com anexos."""
+    import shutil
+    import subprocess
+    import tempfile
+    from email.message import EmailMessage
+
+    soffice = shutil.which("soffice")
+    if soffice:
+        with tempfile.TemporaryDirectory() as tmp:
+            for src, fmt in (("manual.docx", "doc"), ("manual.docx", "odt"), ("apresentacao.pptx", "ppt"),
+                             ("planilha.xlsx", "xls")):
+                subprocess.run([soffice, "--headless", "--convert-to", fmt, "--outdir", tmp, str(OUT / src)],
+                               check=True, capture_output=True)
+                name = Path(src).stem + "." + fmt
+                shutil.copy(Path(tmp) / name, OUT / name)
+    m = EmailMessage()
+    m["Subject"] = "Requisitos do faturamento"
+    m["From"] = "Maria <maria@example.com>"
+    m["To"] = "joao@example.com"
+    m["Date"] = "Mon, 01 Dec 2025 10:00:00 -0300"
+    m.set_content("Segue o requisito em PDF e a planilha de parâmetros.\n\nAbraço,\nMaria")
+    m.add_attachment((OUT / "requisito_476073.pdf").read_bytes(), maintype="application", subtype="pdf",
+                     filename="requisito 476073.pdf")
+    m.add_attachment((OUT / "planilha.xlsx").read_bytes(), maintype="application",
+                     subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename="parametros.xlsx")
+    m.add_attachment(b"\x89PNG\r\n\x1a\n", maintype="image", subtype="png", filename="logo.png")
+    (OUT / "com_anexos.eml").write_bytes(bytes(m))
+
+
 def _weasy_pdfs() -> None:
     from weasyprint import HTML
 
@@ -722,6 +752,7 @@ def main() -> None:
     _xlsx()
     _csvs()
     _text_formats()
+    _legacy_and_email()
     for path in sorted(OUT.iterdir()):
         print(f"{path.stat().st_size:>8}  {path.name}")
 

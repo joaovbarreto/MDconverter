@@ -35,6 +35,12 @@ def _image(path: Path) -> Conversion:
     return replace(result, details=details, warnings=[w for w in result.warnings if "OCR" not in w])
 
 
+def _legacy(path: Path) -> Conversion:
+    from .legacy import convert_legacy
+
+    return convert_legacy(path)
+
+
 def _docx(path: Path) -> Conversion:
     from .docx import convert_docx
 
@@ -95,17 +101,14 @@ CONVERTERS: dict[str, Converter] = {
     ".eml": _eml,
     ".png": _image, ".jpg": _image, ".jpeg": _image, ".tif": _image, ".tiff": _image, ".bmp": _image,
     ".gif": _image, ".webp": _image,
+    ".doc": _legacy, ".dot": _legacy, ".odt": _legacy, ".wps": _legacy,
+    ".xls": _legacy, ".ods": _legacy, ".xlsb": _legacy,
+    ".ppt": _legacy, ".pps": _legacy, ".pot": _legacy, ".odp": _legacy,
 }
 
 # Formatos conhecidos que ainda nao convertemos, com a saida para o usuario.
 UNSUPPORTED = {
-    ".doc": "Word 97-2003 (.doc): abra no Word e use Salvar como > .docx.",
-    ".xls": "Excel 97-2003 (.xls): abra no Excel e use Salvar como > .xlsx.",
-    ".ppt": "PowerPoint 97-2003 (.ppt): abra no PowerPoint e use Salvar como > .pptx.",
     ".msg": "E-mail do Outlook (.msg): no Outlook, use Arquivo > Salvar como > .html e coloque o .html aqui.",
-    ".odt": "OpenDocument (.odt): abra no Word/LibreOffice e salve como .docx.",
-    ".ods": "OpenDocument (.ods): abra no Excel/LibreOffice e salve como .xlsx.",
-    ".odp": "OpenDocument (.odp): abra no PowerPoint/LibreOffice e salve como .pptx.",
     ".pages": "Pages: exporte como Word (.docx) ou PDF.",
     ".numbers": "Numbers: exporte como Excel (.xlsx).",
     ".key": "Keynote: exporte como PowerPoint (.pptx) ou PDF.",
