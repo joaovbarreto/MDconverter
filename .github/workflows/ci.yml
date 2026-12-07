@@ -43,17 +43,24 @@ jobs:
         run: |
           $dir = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\pasta"
           Copy-Item tests\fixtures\diario_citel.pdf, tests\fixtures\manual.docx, tests\fixtures\planilha.xlsx, `
-                    tests\fixtures\apresentacao.pptx, tests\fixtures\produtos_excel_br.csv, tests\fixtures\mensagem.eml $dir
+                    tests\fixtures\apresentacao.pptx, tests\fixtures\produtos_excel_br.csv, tests\fixtures\mensagem.eml, `
+                    tests\fixtures\escaneado_200dpi.pdf, tests\fixtures\planilha.xls, tests\fixtures\com_anexos.eml $dir
           Copy-Item dist\ALLtoMD.exe $dir
           $p = Start-Process -FilePath "$dir\ALLtoMD.exe" -ArgumentList "--sem-janela", "--relatorio", "$env:RUNNER_TEMP\relatorio.txt" `
                -WorkingDirectory $env:RUNNER_TEMP -Wait -PassThru
           Get-Content "$env:RUNNER_TEMP\relatorio.txt"
           if ($p.ExitCode -ne 0) { throw "ALLtoMD.exe terminou com codigo $($p.ExitCode)" }
-          foreach ($f in "diario_citel.md", "manual.md", "planilha.md", "apresentacao.md", "produtos_excel_br.md", "mensagem.md") {
+          foreach ($f in "diario_citel.md", "manual.md", "planilha (xlsx).md", "planilha (xls).md", "apresentacao.md",
+                         "produtos_excel_br.md", "mensagem.md", "escaneado_200dpi.md", "com_anexos.md") {
             if (-not (Test-Path "$dir\$f")) { throw "Faltou $f" }
           }
           $json = (Select-String -Path "$dir\diario_citel.md" -Pattern '^```json').Count
           if ($json -ne 6) { throw "Esperava 6 blocos JSON, achei $json" }
+          # OCR dentro do .exe: o modelo de portugues foi empacotado
+          $ocr = (Select-String -Path "$dir\escaneado_200dpi.md" -Pattern 'CFG_[A-Z]+').Count
+          if ($ocr -lt 6) { throw "OCR leu so $ocr codigos CFG_" }
+          # originais convertidos foram para a Lixeira
+          if (Test-Path "$dir\manual.docx") { throw "O original manual.docx deveria ter ido para a Lixeira" }
       - name: Teste do executavel com a janela de resultado (duplo clique)
         shell: pwsh
         run: |
@@ -61,12 +68,20 @@ jobs:
           $logPath = "$env:LOCALAPPDATA\ALLtoMD\ALLtoMD.log"
           function Get-Opened { if (Test-Path $logPath) { @(Select-String -Path $logPath -Pattern "Janela de resultado aberta").Count } else { 0 } }
           $before = Get-Opened
-          $env:ALLTOMD_FECHAR_JANELA = "6"
+          $env:ALLTOMD_FECHAR_JANELA = "4"
+          $env:ALLTOMD_SAIR_APOS = "60"
           $p = Start-Process -FilePath "$dir\ALLtoMD.exe" -WorkingDirectory $dir -PassThru
           $null = $p.Handle
           $deadline = (Get-Date).AddSeconds(120)
           while ((Get-Opened) -le $before -and -not $p.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
-          Start-Sleep -Seconds 2
+          if ($p.HasExited) { throw "O ALLtoMD.exe fechou em vez de ficar na bandeja (codigo $($p.ExitCode))" }
+          # Com o programa na bandeja, um arquivo novo na pasta e convertido sozinho
+          Start-Sleep -Seconds 6
+          Copy-Item tests\fixtures\ticket_1743504.pdf $dir
+          $deadline = (Get-Date).AddSeconds(60)
+          while (-not (Test-Path "$dir\ticket_1743504.md") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
+          if (-not (Test-Path "$dir\ticket_1743504.md")) { throw "A bandeja nao converteu o arquivo novo" }
+          Start-Sleep -Seconds 1
           try {
             Add-Type -AssemblyName System.Windows.Forms, System.Drawing
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -74,10 +89,12 @@ jobs:
             [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $bmp.Save("$env:RUNNER_TEMP\janela-windows.png")
           } catch { Write-Warning "Sem captura de tela: $_" }
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "A janela nao fechou sozinha" }
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "O ALLtoMD.exe nao saiu da bandeja" }
           if ($p.ExitCode -ne 0) { throw "ALLtoMD.exe terminou com codigo $($p.ExitCode)" }
-          if ((Get-Opened) -le $before) { throw "A janela de resultado nao abriu:`n$(Get-Content $logPath -Raw)" }
-          Select-String -Path $logPath -Pattern "Janela de resultado" | Select-Object -Last 1
+          if ((Get-Opened) -lt $before + 2) { throw "Esperava 2 janelas de resultado:`n$(Get-Content $logPath -Raw)" }
+          if (Test-Path "$dir\ticket_1743504.pdf") { throw "O original deveria ter ido para a Lixeira" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\SendTo\ALLtoMD.lnk")) { throw "Faltou o atalho em Enviar para" }
+          Select-String -Path $logPath -Pattern "Janela de resultado|Bandeja" | Select-Object -Last 5
       - uses: actions/upload-artifact@v4
         if: always()
         with:

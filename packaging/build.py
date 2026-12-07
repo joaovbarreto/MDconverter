@@ -53,6 +53,8 @@ def main() -> None:
         "--paths", str(ROOT),
         "--collect-data", "pptx",
         "--add-data", f"{ROOT / 'mdconverter' / 'tessdata'}{os.pathsep}mdconverter/tessdata",  # modelo do OCR
+        "--add-data", f"{ROOT / 'mdconverter' / 'assets'}{os.pathsep}mdconverter/assets",  # icone da bandeja
+        "--hidden-import", "pystray._win32",
         "--collect-submodules", "send2trash",
         "--exclude-module", "numpy",
         "--exclude-module", "pytest",
